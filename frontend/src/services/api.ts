@@ -1,0 +1,201 @@
+import axios from 'axios';
+import type {
+  BrandAsset,
+  BusinessIdea,
+  DashboardData,
+  GrowthEntry,
+  HealthStatus,
+  LanguageCode,
+  MarketingCampaign,
+  MentorMessage,
+  RoadmapTask,
+  SchemeItem,
+  SimulationRecord,
+  UserProfile,
+} from '@/types';
+
+const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+
+export const apiClient = axios.create({
+  baseURL,
+  timeout: 22000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+export const api = {
+  health: async (): Promise<HealthStatus> => {
+    const { data } = await apiClient.get<HealthStatus>('/health');
+    return data;
+  },
+
+  getProfile: async (): Promise<UserProfile | null> => {
+    const { data } = await apiClient.get<UserProfile | null>('/profile');
+    return data;
+  },
+
+  saveProfile: async (payload: {
+    name: string;
+    skills: string[];
+    interests: string[];
+    budget: number;
+    location: string;
+    preferred_language: LanguageCode;
+    business_preferences: Record<string, string | boolean | number>;
+    active_business_title?: string | null;
+  }): Promise<UserProfile> => {
+    const { data } = await apiClient.post<UserProfile>('/profile', payload);
+    return data;
+  },
+
+  getDashboard: async (): Promise<DashboardData> => {
+    const { data } = await apiClient.get<DashboardData>('/dashboard');
+    return data;
+  },
+
+  listIdeas: async (): Promise<BusinessIdea[]> => {
+    const { data } = await apiClient.get<BusinessIdea[]>('/ideas');
+    return data;
+  },
+
+  discoverIdeas: async (payload: {
+    skills: string[];
+    interests: string[];
+    budget: number;
+    location: string;
+    language: LanguageCode;
+    work_mode: string;
+  }): Promise<BusinessIdea[]> => {
+    const { data } = await apiClient.post<BusinessIdea[]>('/ideas/discover', payload);
+    return data;
+  },
+
+  selectIdea: async (ideaId: number): Promise<BusinessIdea> => {
+    const { data } = await apiClient.post<BusinessIdea>(`/ideas/${ideaId}/select`);
+    return data;
+  },
+
+  getSimulations: async (): Promise<SimulationRecord[]> => {
+    const { data } = await apiClient.get<SimulationRecord[]>('/simulator/history');
+    return data;
+  },
+
+  evaluateSimulation: async (payload: {
+    business_name: string;
+    initial_investment: number;
+    monthly_fixed_cost: number;
+    unit_cost: number;
+    selling_price: number;
+    expected_monthly_units: number;
+    language: LanguageCode;
+  }): Promise<SimulationRecord> => {
+    const { data } = await apiClient.post<SimulationRecord>('/simulator/evaluate', payload);
+    return data;
+  },
+
+  getRoadmap: async (): Promise<RoadmapTask[]> => {
+    const { data } = await apiClient.get<RoadmapTask[]>('/roadmap');
+    return data;
+  },
+
+  createTask: async (payload: {
+    phase: string;
+    week_label: string;
+    title: string;
+    description: string;
+    priority: 'low' | 'medium' | 'high';
+    status?: 'todo' | 'in_progress' | 'done';
+  }): Promise<RoadmapTask> => {
+    const { data } = await apiClient.post<RoadmapTask>('/roadmap', payload);
+    return data;
+  },
+
+  updateTask: async (
+    taskId: number,
+    payload: Partial<Pick<RoadmapTask, 'status' | 'title' | 'description' | 'priority'>>
+  ): Promise<RoadmapTask> => {
+    const { data } = await apiClient.patch<RoadmapTask>(`/roadmap/${taskId}`, payload);
+    return data;
+  },
+
+  deleteTask: async (taskId: number): Promise<void> => {
+    await apiClient.delete(`/roadmap/${taskId}`);
+  },
+
+  listBrands: async (): Promise<BrandAsset[]> => {
+    const { data } = await apiClient.get<BrandAsset[]>('/brand');
+    return data;
+  },
+
+  generateBrand: async (payload: {
+    business_concept: string;
+    target_audience: string;
+    tone: string;
+    language: LanguageCode;
+  }): Promise<BrandAsset> => {
+    const { data } = await apiClient.post<BrandAsset>('/brand/generate', payload);
+    return data;
+  },
+
+  listCampaigns: async (): Promise<MarketingCampaign[]> => {
+    const { data } = await apiClient.get<MarketingCampaign[]>('/marketing');
+    return data;
+  },
+
+  generateCampaign: async (payload: {
+    brand_name: string;
+    product_service: string;
+    audience: string;
+    channel: string;
+    goal: string;
+    language: LanguageCode;
+  }): Promise<MarketingCampaign> => {
+    const { data } = await apiClient.post<MarketingCampaign>('/marketing/generate', payload);
+    return data;
+  },
+
+  getMentorHistory: async (): Promise<MentorMessage[]> => {
+    const { data } = await apiClient.get<MentorMessage[]>('/mentor/history');
+    return data;
+  },
+
+  sendMentorMessage: async (payload: {
+    message: string;
+    language: LanguageCode;
+    topic?: string;
+  }): Promise<MentorMessage> => {
+    const { data } = await apiClient.post<MentorMessage>('/mentor/chat', payload);
+    return data;
+  },
+
+  clearMentorHistory: async (): Promise<void> => {
+    await apiClient.delete('/mentor/history');
+  },
+
+  getGrowth: async (): Promise<GrowthEntry[]> => {
+    const { data } = await apiClient.get<GrowthEntry[]>('/growth');
+    return data;
+  },
+
+  addGrowthEntry: async (payload: {
+    month_label: string;
+    revenue: number;
+    expenses: number;
+    orders: number;
+    customers: number;
+    notes: string;
+  }): Promise<GrowthEntry> => {
+    const { data } = await apiClient.post<GrowthEntry>('/growth', payload);
+    return data;
+  },
+
+  getSchemes: async (params?: {
+    category?: string;
+    stage?: string;
+    q?: string;
+  }): Promise<SchemeItem[]> => {
+    const { data } = await apiClient.get<SchemeItem[]>('/schemes', { params });
+    return data;
+  },
+};

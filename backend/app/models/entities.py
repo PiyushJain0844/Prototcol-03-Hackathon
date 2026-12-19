@@ -1,0 +1,168 @@
+from datetime import datetime, timezone
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    JSON,
+)
+from sqlalchemy.orm import relationship
+
+from backend.app.database.session import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    skills = Column(JSON, default=list, nullable=False)
+    interests = Column(JSON, default=list, nullable=False)
+    budget = Column(Float, default=25000.0, nullable=False)
+    location = Column(String(160), default="Pune, Maharashtra", nullable=False)
+    preferred_language = Column(String(10), default="en", nullable=False)  # en | hi | mr
+    business_preferences = Column(JSON, default=dict, nullable=False)
+    active_business_title = Column(String(160), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    ideas = relationship("BusinessIdea", back_populates="user", cascade="all, delete-orphan")
+    simulations = relationship("SimulationRecord", back_populates="user", cascade="all, delete-orphan")
+    tasks = relationship("RoadmapTask", back_populates="user", cascade="all, delete-orphan")
+    messages = relationship("MentorMessage", back_populates="user", cascade="all, delete-orphan")
+
+
+class BusinessIdea(Base):
+    __tablename__ = "business_ideas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    title = Column(String(180), nullable=False)
+    category = Column(String(80), nullable=False)
+    summary = Column(Text, nullable=False)
+    min_investment = Column(Float, nullable=False)
+    max_investment = Column(Float, nullable=False)
+    estimated_monthly_profit = Column(Float, nullable=False)
+    break_even_months = Column(Integer, nullable=False)
+    demand_score = Column(Integer, default=85)
+    skill_match = Column(Integer, default=90)
+    difficulty = Column(String(40), default="Beginner Friendly")
+    first_steps = Column(JSON, default=list)
+    revenue_channels = Column(JSON, default=list)
+    language = Column(String(10), default="en")
+    is_selected = Column(Boolean, default=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    user = relationship("UserProfile", back_populates="ideas")
+
+
+class SimulationRecord(Base):
+    __tablename__ = "simulation_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    business_name = Column(String(180), nullable=False)
+    initial_investment = Column(Float, nullable=False)
+    monthly_fixed_cost = Column(Float, nullable=False)
+    unit_cost = Column(Float, nullable=False)
+    selling_price = Column(Float, nullable=False)
+    expected_monthly_units = Column(Integer, nullable=False)
+    monthly_revenue = Column(Float, nullable=False)
+    monthly_expenses = Column(Float, nullable=False)
+    monthly_profit = Column(Float, nullable=False)
+    profit_margin_pct = Column(Float, nullable=False)
+    break_even_units = Column(Integer, nullable=False)
+    break_even_months = Column(Float, nullable=False)
+    annual_roi_pct = Column(Float, nullable=False)
+    feasibility_rating = Column(String(40), nullable=False)
+    recommendation = Column(Text, nullable=False)
+    projection = Column(JSON, default=list)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    user = relationship("UserProfile", back_populates="simulations")
+
+
+class RoadmapTask(Base):
+    __tablename__ = "roadmap_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    phase = Column(String(60), nullable=False)  # Phase 1: Foundation | Phase 2: Launch | Phase 3: Growth
+    week_label = Column(String(40), nullable=False)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=False)
+    priority = Column(String(20), default="medium")
+    status = Column(String(20), default="todo")  # todo | in_progress | done
+    sort_order = Column(Integer, default=0)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    user = relationship("UserProfile", back_populates="tasks")
+
+
+class BrandAsset(Base):
+    __tablename__ = "brand_assets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    business_concept = Column(String(180), nullable=False)
+    tone = Column(String(60), nullable=False)
+    language = Column(String(10), default="en")
+    names = Column(JSON, default=list)
+    taglines = Column(JSON, default=list)
+    mission = Column(Text, nullable=False)
+    color_palette = Column(JSON, default=list)
+    packaging_ideas = Column(JSON, default=list)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class MarketingCampaign(Base):
+    __tablename__ = "marketing_campaigns"
+
+    id = Column(Integer, primary_key=True, index=True)
+    brand_name = Column(String(180), nullable=False)
+    product_service = Column(String(220), nullable=False)
+    audience = Column(String(180), nullable=False)
+    channel = Column(String(60), nullable=False)
+    goal = Column(String(80), nullable=False)
+    language = Column(String(10), default="en")
+    headline = Column(String(220), nullable=False)
+    caption = Column(Text, nullable=False)
+    hashtags = Column(JSON, default=list)
+    cta = Column(String(180), nullable=False)
+    poster_copy = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class MentorMessage(Base):
+    __tablename__ = "mentor_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    role = Column(String(20), nullable=False)  # user | assistant
+    content = Column(Text, nullable=False)
+    language = Column(String(10), default="en")
+    topic = Column(String(80), default="general")
+    source = Column(String(30), default="curated")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    user = relationship("UserProfile", back_populates="messages")
+
+
+class GrowthEntry(Base):
+    __tablename__ = "growth_entries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    month_label = Column(String(30), nullable=False)
+    revenue = Column(Float, nullable=False)
+    expenses = Column(Float, nullable=False)
+    orders = Column(Integer, default=0)
+    customers = Column(Integer, default=0)
+    notes = Column(String(240), default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow)

@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 38 100% 97%;
+    --foreground: 138 9% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 138 9% 16%;
+    --primary: 155 55% 19%;
+    --primary-foreground: 38 100% 97%;
+    --secondary: 120 22% 89%;
+    --secondary-foreground: 160 61% 13%;
+    --muted: 120 18% 92%;
+    --muted-foreground: 145 8% 38%;
+    --accent: 39 58% 61%;
+    --accent-foreground: 160 61% 13%;
+    --border: 130 18% 84%;
+    --input: 130 18% 84%;
+    --ring: 155 55% 19%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-ivory text-charcoal min-h-screen overflow-x-hidden;
+  }
+
+  h1,
+  h2,
+  .font-editorial {
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/75 backdrop-blur-md border border-white/60 shadow-soft;
+  }
+
+  .surface-card {
+    @apply bg-white border border-forest-100/90 rounded-2xl shadow-soft transition-all duration-300;
+  }
+
+  .surface-card-hover {
+    @apply surface-card hover:shadow-elevated hover:-translate-y-0.5 hover:border-forest-200;
+  }
+
+  .section-eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full bg-sage/75 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-forest-800 border border-forest-200/70;
+  }
+
+  .brand-gradient-text {
+    background: linear-gradient(120deg, #164b35 0%, #2e6e4c 52%, #c77b58 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5efe3;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b8cbb9;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #7d9e83;
+}
