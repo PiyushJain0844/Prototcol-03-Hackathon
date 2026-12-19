@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   Area,
   AreaChart,
@@ -30,11 +31,19 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, LoadingState } from '@/components/ui/feedback';
 import { formatCompactINR, formatINR } from '@/utils';
-import type { DashboardData } from '@/types';
+import type { DashboardData, OpportunityItem } from '@/types';
+
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export function DashboardPage() {
   const { profile } = useApp();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [topOpps, setTopOpps] = useState<OpportunityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,8 +51,13 @@ export function DashboardPage() {
     let active = true;
     (async () => {
       try {
-        const res = await api.getDashboard();
-        if (active) setData(res);
+        const [res, opps] = await Promise.all([
+          api.getDashboard(),
+          api.listOpportunities().catch(() => []),
+        ]);
+        if (!active) return;
+        setData(res);
+        setTopOpps(opps.slice(0, 3));
       } catch {
         if (active) setError('Unable to load dashboard metrics. Please ensure the backend API is running.');
       } finally {
@@ -71,23 +85,24 @@ export function DashboardPage() {
   const activeTitle =
     data.selected_idea?.title ||
     data.profile?.active_business_title ||
+    topOpps[0]?.business_name ||
     'Ready to choose your signature venture';
 
   const quickActions = [
     { to: '/discover', label: 'Discover Ideas', icon: Lightbulb, desc: 'Match skills to profit' },
     { to: '/business-simulator', label: 'Simulate Profit', icon: Calculator, desc: 'Test break-even math' },
-    { to: '/brand-studio', label: 'Brand Studio', icon: Palette, desc: 'Name, palette & story' },
+    { to: '/brand-studio', label: 'Brand Studio', icon: Palette, desc: 'Name, palette & logos' },
     { to: '/marketing-studio', label: 'Marketing Copy', icon: Megaphone, desc: 'WhatsApp & Instagram' },
-    { to: '/mentor', label: 'Sakhi AI Mentor', icon: MessageSquareHeart, desc: 'Ask in EN / HI / MR' },
-    { to: '/schemes', label: 'Govt. Schemes', icon: Landmark, desc: 'Mudra & PMEGP loans' },
+    { to: '/mentor', label: 'Sakhi AI Mentor', icon: MessageSquareHeart, desc: 'Voice & EN / HI / MR' },
+    { to: '/schemes', label: 'Govt. Schemes', icon: Landmark, desc: 'Official portals' },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Founder Command Center"
-        title={`Namaste, ${name}`}
-        description="Track your startup readiness, simulated margins, launch roadmap, and monthly sales momentum from one calm workspace."
+        title={`${getGreeting()}, ${name}`}
+        description="Track your business progress, recommended opportunities, financial overview, upcoming milestones, and Sakhi AI guidance."
         actions={
           <>
             <Link to="/discover">
@@ -104,78 +119,151 @@ export function DashboardPage() {
         }
       />
 
-      {/* Active Business Hero Banner */}
-      <div className="rounded-3xl bg-forest-gradient p-6 sm:p-8 text-ivory shadow-elevated relative overflow-hidden">
-        <div className="absolute -right-12 -top-12 h-52 w-52 rounded-full bg-gold/15 blur-2xl" />
+      {/* Active Venture + Animated Business Progress Banner */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="rounded-3xl bg-forest-gradient p-6 sm:p-8 text-ivory shadow-elevated relative overflow-hidden"
+      >
+        <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-gold/15 blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
+          <div className="space-y-3 max-w-2xl">
             <Badge variant="gold">Active Venture Focus</Badge>
             <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-ivory">
               {activeTitle}
             </h2>
             <p className="text-sm text-ivory/80 leading-relaxed">
-              {data.selected_idea
-                ? data.selected_idea.summary
-                : 'Complete onboarding or pick an AI-matched idea in Idea Discovery to unlock tailored milestones and simulations.'}
+              {data.selected_idea?.summary ||
+                topOpps[0]?.business_description ||
+                'Complete onboarding or pick an AI-matched idea in Idea Discovery to unlock tailored milestones and simulations.'}
             </p>
+            <div className="pt-1 space-y-1.5 max-w-md">
+              <div className="flex justify-between text-xs font-semibold text-gold-light">
+                <span>Launch Roadmap Progress</span>
+                <span>{data.roadmap_summary.progress_pct}% Complete</span>
+              </div>
+              <div className="h-2.5 w-full rounded-full bg-white/15 overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${data.roadmap_summary.progress_pct}%` }}
+                  transition={{ duration: 0.9, ease: 'easeOut' }}
+                  className="h-full rounded-full bg-gold"
+                />
+              </div>
+            </div>
           </div>
+
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
             <Link to="/roadmap">
               <Button variant="gold" className="w-full">
-                View 90-Day Roadmap <ArrowRight className="h-4 w-4" />
+                Continue 30-Day Plan <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <div className="rounded-2xl bg-white/10 px-4 py-2.5 text-center">
-              <p className="text-[11px] uppercase tracking-wider text-gold-light">Roadmap Progress</p>
-              <p className="font-bold text-lg text-ivory">{data.roadmap_summary.progress_pct}% Complete</p>
-            </div>
+            <Link to="/mentor">
+              <Button
+                variant="outline"
+                className="w-full bg-white/10 text-ivory border-white/25 hover:bg-white/20"
+              >
+                <MessageSquareHeart className="h-4 w-4" /> Ask Sakhi AI
+              </Button>
+            </Link>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* KPI Row */}
+      {/* Staggered KPI Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Cumulative Revenue"
-          value={formatCompactINR(data.financial_summary.total_revenue)}
-          hint={`Latest month: ${formatINR(data.financial_summary.latest_month_revenue)}`}
-          icon={<TrendingUp className="h-5 w-5" />}
-          accent="forest"
-        />
-        <StatCard
-          label="Net Profit Tracked"
-          value={formatCompactINR(data.financial_summary.total_profit)}
-          hint="Across tracked months"
-          icon={<Sparkles className="h-5 w-5" />}
-          accent="gold"
-        />
-        <StatCard
-          label="Total Orders"
-          value={data.financial_summary.total_orders}
-          hint={`${data.ideas_count} saved business ideas`}
-          icon={<ShoppingBag className="h-5 w-5" />}
-          accent="terracotta"
-        />
-        <StatCard
-          label="Tasks Completed"
-          value={`${data.roadmap_summary.done}/${data.roadmap_summary.total}`}
-          hint={`${data.roadmap_summary.in_progress} currently in progress`}
-          icon={<CheckCircle2 className="h-5 w-5" />}
-          accent="sage"
-        />
+        {[
+          {
+            label: 'Revenue Overview',
+            value: formatCompactINR(data.financial_summary.total_revenue),
+            hint: `Latest entry: ${formatINR(data.financial_summary.latest_month_revenue)}`,
+            icon: <TrendingUp className="h-5 w-5" />,
+            accent: 'forest' as const,
+          },
+          {
+            label: 'Net Profit Tracked',
+            value: formatCompactINR(data.financial_summary.total_profit),
+            hint: `${data.simulations_count} saved financial models`,
+            icon: <Sparkles className="h-5 w-5" />,
+            accent: 'gold' as const,
+          },
+          {
+            label: 'Total Orders',
+            value: data.financial_summary.total_orders,
+            hint: `${data.ideas_count} discovered opportunities`,
+            icon: <ShoppingBag className="h-5 w-5" />,
+            accent: 'terracotta' as const,
+          },
+          {
+            label: 'Tasks Completed',
+            value: `${data.roadmap_summary.done}/${data.roadmap_summary.total}`,
+            hint: `${data.roadmap_summary.in_progress} currently in progress`,
+            icon: <CheckCircle2 className="h-5 w-5" />,
+            accent: 'sage' as const,
+          },
+        ].map((card, i) => (
+          <motion.div
+            key={card.label}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: i * 0.06 }}
+          >
+            <StatCard {...card} />
+          </motion.div>
+        ))}
       </div>
 
-      {/* Chart + Next Milestones */}
+      {/* Recommended Opportunities */}
+      {topOpps.length > 0 && (
+        <section aria-labelledby="recommended-opps-heading" className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="recommended-opps-heading" className="font-editorial text-xl font-semibold text-forest-800">
+              Recommended Opportunities
+            </h3>
+            <Link to="/discover">
+              <Button variant="ghost" size="sm">
+                Compare All <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {topOpps.map((opp) => (
+              <Link key={opp.id} to="/discover" className="surface-card-hover p-5 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                    <Badge variant="default">{opp.difficulty_level}</Badge>
+                    <Badge variant="gold">{opp.feasibility.overall_score}/100</Badge>
+                  </div>
+                  <h4 className="font-editorial text-lg font-bold text-forest-800 leading-snug">
+                    {opp.business_name}
+                  </h4>
+                  <p className="text-xs text-charcoal/70 mt-1.5 line-clamp-2">{opp.business_description}</p>
+                </div>
+                <div className="flex items-center justify-between text-xs pt-2 border-t border-forest-50">
+                  <span className="font-semibold text-forest-700">{opp.investment_label}</span>
+                  <span className="font-bold text-terracotta-dark inline-flex items-center gap-1">
+                    Explore <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Financial Chart + Upcoming Roadmap Tasks */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader className="flex flex-row items-center justify-between gap-4">
             <div>
-              <CardTitle>Revenue & Expense Trajectory</CardTitle>
-              <CardDescription>Live figures synced from your Growth Tracker</CardDescription>
+              <CardTitle>Financial Overview</CardTitle>
+              <CardDescription>Starter trajectory & growth snapshot (INR)</CardDescription>
             </div>
             <Link to="/growth">
               <Button variant="ghost" size="sm">
-                Update <ArrowRight className="h-3.5 w-3.5" />
+                Growth Tracker <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           </CardHeader>
@@ -197,11 +285,7 @@ export function DashboardPage() {
                 <YAxis tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} tick={{ fill: '#252C27', fontSize: 12 }} />
                 <Tooltip
                   formatter={(value: number) => formatINR(value)}
-                  contentStyle={{
-                    borderRadius: '14px',
-                    border: '1px solid #dce9dc',
-                    backgroundColor: '#fff9ef',
-                  }}
+                  contentStyle={{ borderRadius: '14px', border: '1px solid #dce9dc', backgroundColor: '#fff9ef' }}
                 />
                 <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#164B35" strokeWidth={2.5} fill="url(#revGrad)" />
                 <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#C77B58" strokeWidth={2} fill="url(#expGrad)" />
@@ -213,23 +297,24 @@ export function DashboardPage() {
         <Card className="lg:col-span-5">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div>
-              <CardTitle>Next Priority Steps</CardTitle>
-              <CardDescription>Upcoming milestones from your launch plan</CardDescription>
+              <CardTitle>Upcoming Roadmap Tasks</CardTitle>
+              <CardDescription>Your next practical milestones</CardDescription>
             </div>
             <Link to="/roadmap">
-              <Button variant="ghost" size="sm">All</Button>
+              <Button variant="ghost" size="sm">View All</Button>
             </Link>
           </CardHeader>
           <CardContent className="space-y-3">
             {data.next_tasks.length === 0 ? (
               <p className="text-sm text-charcoal/70 py-8 text-center">
-                All tasks completed! Add a new growth milestone in Roadmap.
+                All tasks completed! Generate a new phase in your Roadmap.
               </p>
             ) : (
               data.next_tasks.map((task) => (
-                <div
+                <Link
                   key={task.id}
-                  className="rounded-2xl border border-forest-100 bg-ivory/70 p-3.5 hover:border-forest-300 transition-colors"
+                  to="/roadmap"
+                  className="block rounded-2xl border border-forest-100 bg-ivory/75 p-3.5 hover:border-forest-300 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-forest-700">
@@ -240,14 +325,38 @@ export function DashboardPage() {
                     </Badge>
                   </div>
                   <p className="text-sm font-semibold text-forest-800">{task.title}</p>
-                </div>
+                </Link>
               ))
             )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Quick Studio Grid */}
+      {/* Dedicated AI Mentor Access Spotlight */}
+      <Card className="bg-sage/45 border-forest-200/80">
+        <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex items-start gap-4 max-w-2xl">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-600 text-gold shrink-0 shadow-soft">
+              <MessageSquareHeart className="h-6 w-6" />
+            </span>
+            <div>
+              <h3 className="font-editorial text-xl font-semibold text-forest-800">
+                Need quick advice on pricing, marketing, or loans?
+              </h3>
+              <p className="text-sm text-charcoal/75 mt-1">
+                Sakhi AI reads your active venture, budget, simulator results, and roadmap progress — ask by typing or speaking in English, Hindi, or Marathi.
+              </p>
+            </div>
+          </div>
+          <Link to="/mentor" className="shrink-0">
+            <Button size="lg">
+              Open Sakhi AI Mentor <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+
+      {/* Quick Studio Launchpad */}
       <div>
         <h3 className="font-editorial text-xl font-semibold text-forest-800 mb-4">Quick Studio Launchpad</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -16,8 +17,9 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { HeroScene3D } from '@/components/three/HeroScene3D';
 import { Button } from '@/components/ui/button';
+
+const HeroScene3D = lazy(() => import('@/components/three/HeroScene3D'));
 import { Badge } from '@/components/ui/feedback';
 import { useApp } from '@/context/AppContext';
 import { UI_STRINGS } from '@/utils';
@@ -215,7 +217,16 @@ export function LandingPage() {
               transition={{ duration: 0.65, ease: 'easeOut' }}
               className="lg:col-span-6"
             >
-              <HeroScene3D />
+              <Suspense
+                fallback={
+                  <div className="h-[340px] sm:h-[430px] lg:h-[490px] w-full rounded-3xl bg-sage/35 border border-forest-100 flex flex-col items-center justify-center gap-3 animate-pulse">
+                    <Sparkles className="h-10 w-10 text-forest-600/70" />
+                    <p className="text-xs font-semibold text-forest-800/70">Loading 3D studio preview...</p>
+                  </div>
+                }
+              >
+                <HeroScene3D />
+              </Suspense>
             </motion.div>
           </div>
         </div>

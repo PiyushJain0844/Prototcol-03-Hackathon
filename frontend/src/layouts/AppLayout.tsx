@@ -111,6 +111,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen flex bg-[#F7F3E8]">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -153,7 +154,11 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 px-4 py-6 pb-24 lg:pb-8 sm:px-6 lg:px-8 max-w-7xl w-full mx-auto"
+        >
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 10 }}
@@ -163,6 +168,38 @@ export function AppLayout() {
             <Outlet />
           </motion.div>
         </main>
+
+        {/* Thumb-friendly Mobile Bottom Navigation */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-forest-100 bg-ivory/95 backdrop-blur-md px-2 py-1.5 shadow-[0_-8px_24px_-12px_rgba(13,53,40,0.18)]"
+        >
+          <div className="grid grid-cols-5 gap-1">
+            {[
+              { to: '/dashboard', label: 'Home', icon: LayoutDashboard },
+              { to: '/discover', label: 'Ideas', icon: Lightbulb },
+              { to: '/business-simulator', label: 'Finance', icon: Calculator },
+              { to: '/roadmap', label: 'Roadmap', icon: Map },
+              { to: '/mentor', label: 'Mentor', icon: MessageSquareHeart },
+            ].map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center rounded-xl min-h-[48px] px-1 text-[10px] font-semibold transition-colors',
+                    isActive
+                      ? 'bg-forest-600 text-ivory shadow-sm'
+                      : 'text-forest-800/75 hover:bg-sage/60'
+                  )
+                }
+              >
+                <Icon className="h-4.5 w-4.5 mb-0.5" />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
       </div>
     </div>
   );

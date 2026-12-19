@@ -20,6 +20,7 @@ export function PublicLayout() {
 
   return (
     <div className="min-h-screen flex flex-col bg-ivory text-charcoal">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <header className="sticky top-0 z-40 border-b border-forest-100/80 bg-ivory/85 backdrop-blur-md">
         <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <BrandLogo />
@@ -111,7 +112,7 @@ export function PublicLayout() {
         )}
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1" tabIndex={-1}>
         <Outlet />
       </main>
 

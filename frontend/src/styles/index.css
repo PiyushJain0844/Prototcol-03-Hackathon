@@ -40,11 +40,21 @@
     font-family: 'Fraunces', Georgia, serif;
     letter-spacing: -0.02em;
   }
+
+  :focus-visible {
+    outline: 2px solid #164b35;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 }
 
 @layer components {
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-xl focus:bg-forest-800 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-ivory focus:shadow-elevated;
+  }
+
   .glass-panel {
-    @apply bg-white/75 backdrop-blur-md border border-white/60 shadow-soft;
+    @apply bg-white/80 backdrop-blur-md border border-white/70 shadow-soft;
   }
 
   .surface-card {
@@ -52,7 +62,14 @@
   }
 
   .surface-card-hover {
-    @apply surface-card hover:shadow-elevated hover:-translate-y-0.5 hover:border-forest-200;
+    @apply surface-card hover:shadow-elevated hover:-translate-y-0.5 hover:border-forest-200/90;
+  }
+
+  .editorial-grid-bg {
+    background-image:
+      linear-gradient(rgba(22, 75, 53, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(22, 75, 53, 0.035) 1px, transparent 1px);
+    background-size: 36px 36px;
   }
 
   .section-eyebrow {
