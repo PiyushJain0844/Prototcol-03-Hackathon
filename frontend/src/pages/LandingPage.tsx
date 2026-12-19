@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -36,6 +36,7 @@ const fadeUp = {
 
 export function LandingPage() {
   const { language, setLanguage } = useApp();
+  const [previewTab, setPreviewTab] = useState<'discover' | 'finance' | 'roadmap' | 'mentor'>('discover');
   const t = UI_STRINGS[language];
 
   const steps = [
@@ -228,6 +229,126 @@ export function LandingPage() {
                 <HeroScene3D />
               </Suspense>
             </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* PRODUCT PREVIEW — Actual UdyamSakhi Modules */}
+      <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-forest-100 bg-white p-6 sm:p-10 shadow-soft">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
+            <div>
+              <span className="section-eyebrow mb-2.5">Inside UdyamSakhi</span>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-forest-800">
+                Preview the real workspace built for clarity
+              </h2>
+            </div>
+            <div className="inline-flex flex-wrap gap-1.5 rounded-2xl bg-ivory p-1 border border-forest-100">
+              {(
+                [
+                  { k: 'discover', l: 'Idea Discovery' },
+                  { k: 'finance', l: 'Simulator' },
+                  { k: 'roadmap', l: '30-Day Plan' },
+                  { k: 'mentor', l: 'Sakhi AI' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.k}
+                  type="button"
+                  onClick={() => setPreviewTab(tab.k)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                    previewTab === tab.k ? 'bg-forest-600 text-ivory' : 'text-forest-800 hover:bg-sage/60'
+                  }`}
+                >
+                  {tab.l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-12 items-center rounded-2xl bg-ivory/80 border border-forest-100 p-5 sm:p-7">
+            {previewTab === 'discover' && (
+              <>
+                <div className="lg:col-span-7 space-y-3">
+                  <Badge variant="gold">Opportunity Engine</Badge>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-forest-800">
+                    Combines complementary skills into realistic ventures
+                  </h3>
+                  <p className="text-sm text-charcoal/75 leading-relaxed">
+                    Instead of generic lists, UdyamSakhi analyzes skill clusters (e.g., Tailoring + Embroidery → Custom Blouse Studio, Alterations, Ethnic Accessories) with transparent feasibility weights and side-by-side comparison.
+                  </p>
+                  <Link to="/discover"><Button size="sm" className="mt-2">Try Idea Discovery <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
+                </div>
+                <div className="lg:col-span-5 rounded-2xl bg-white border border-forest-100 p-4 space-y-2 text-xs shadow-sm">
+                  <p className="font-bold text-forest-800">Every recommendation includes:</p>
+                  <p>• Target customers & required skills</p>
+                  <p>• Equipment, raw materials & starting prices</p>
+                  <p>• Transparent 5-factor feasibility score</p>
+                  <p>• “Why this business suits you” explanation</p>
+                </div>
+              </>
+            )}
+            {previewTab === 'finance' && (
+              <>
+                <div className="lg:col-span-7 space-y-3">
+                  <Badge variant="gold">Financial Intelligence</Badge>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-forest-800">
+                    Calculate costs, pricing & break-even before spending
+                  </h3>
+                  <p className="text-sm text-charcoal/75 leading-relaxed">
+                    Edit startup cost line items, compute gross-margin pricing with step-by-step math, and test Conservative, Moderate, and Optimistic hypothetical scenarios with interactive sliders and Recharts curves.
+                  </p>
+                  <Link to="/business-simulator"><Button size="sm" className="mt-2">Open Simulator <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
+                </div>
+                <div className="lg:col-span-5 rounded-2xl bg-white border border-forest-100 p-4 space-y-2 text-xs shadow-sm">
+                  <p className="font-bold text-forest-800">Strict financial distinction:</p>
+                  <p>• One-time Startup Investment</p>
+                  <p>• Monthly Operating Expenses</p>
+                  <p>• Gross Profit vs Net Profit / Loss</p>
+                  <p>• Zero/negative contribution break-even alerts</p>
+                </div>
+              </>
+            )}
+            {previewTab === 'roadmap' && (
+              <>
+                <div className="lg:col-span-7 space-y-3">
+                  <Badge variant="gold">30-Day Launch Roadmap</Badge>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-forest-800">
+                    Six structured phases with saved task progress
+                  </h3>
+                  <p className="text-sm text-charcoal/75 leading-relaxed">
+                    Move calmly from Business Planning (Days 1–5) to Resource Prep, Product Development, Branding, Customer Outreach, and Feedback Improvement (Days 26–30), each with practical step-by-step instructions.
+                  </p>
+                  <Link to="/roadmap"><Button size="sm" className="mt-2">View 30-Day Roadmap <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
+                </div>
+                <div className="lg:col-span-5 rounded-2xl bg-white border border-forest-100 p-4 space-y-2 text-xs shadow-sm">
+                  <p className="font-bold text-forest-800">Connected studio handoffs:</p>
+                  <p>• Roadmap → Brand Studio (name, palette, logos)</p>
+                  <p>• Brand Studio → Marketing Studio (EN/HI/MR copy)</p>
+                  <p>• Progress synced automatically to Dashboard</p>
+                </div>
+              </>
+            )}
+            {previewTab === 'mentor' && (
+              <>
+                <div className="lg:col-span-7 space-y-3">
+                  <Badge variant="gold">Sakhi AI & Voice</Badge>
+                  <h3 className="font-editorial text-xl sm:text-2xl font-semibold text-forest-800">
+                    Contextual mentoring in English, Hindi & Marathi
+                  </h3>
+                  <p className="text-sm text-charcoal/75 leading-relaxed">
+                    Sakhi AI reads your selected venture, budget, latest simulator estimate, and pending roadmap tasks to give plain-language examples — with optional browser speech-to-text and read-aloud controls.
+                  </p>
+                  <Link to="/mentor"><Button size="sm" className="mt-2">Ask Sakhi AI <ArrowRight className="h-3.5 w-3.5" /></Button></Link>
+                </div>
+                <div className="lg:col-span-5 rounded-2xl bg-white border border-forest-100 p-4 space-y-2 text-xs shadow-sm">
+                  <p className="font-bold text-forest-800">Built for real accessibility:</p>
+                  <p>• Simple explanations without business jargon</p>
+                  <p>• Optional microphone & text-to-speech playback</p>
+                  <p>• Honest Demo Mode fallback when key is unset</p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>

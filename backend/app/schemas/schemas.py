@@ -224,11 +224,13 @@ class SchemeItem(BaseModel):
     name: str
     agency: str
     category: str
+    description: str = ""
     max_support: str
     interest_or_subsidy: str
     eligibility: str
     benefits: list[str] = Field(default_factory=list)
     required_documents: list[str] = Field(default_factory=list)
+    application_procedure: list[str] = Field(default_factory=list)
     highlights: list[str]
     official_url: str
     best_for: str

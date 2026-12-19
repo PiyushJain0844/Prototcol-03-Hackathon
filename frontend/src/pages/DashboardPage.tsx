@@ -20,6 +20,7 @@ import {
   Megaphone,
   MessageSquareHeart,
   Palette,
+  Plus,
   ShoppingBag,
   Sparkles,
   TrendingUp,
@@ -31,7 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, LoadingState } from '@/components/ui/feedback';
 import { formatCompactINR, formatINR } from '@/utils';
-import type { DashboardData, OpportunityItem } from '@/types';
+import type { DashboardData, MentorContext, OpportunityItem } from '@/types';
 
 function getGreeting(): string {
   const hr = new Date().getHours();
@@ -41,9 +42,10 @@ function getGreeting(): string {
 }
 
 export function DashboardPage() {
-  const { profile } = useApp();
+  const { profile, language } = useApp();
   const [data, setData] = useState<DashboardData | null>(null);
   const [topOpps, setTopOpps] = useState<OpportunityItem[]>([]);
+  const [mentorCtx, setMentorCtx] = useState<MentorContext | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,13 +53,15 @@ export function DashboardPage() {
     let active = true;
     (async () => {
       try {
-        const [res, opps] = await Promise.all([
+        const [res, opps, ctx] = await Promise.all([
           api.getDashboard(),
           api.listOpportunities().catch(() => []),
+          api.getMentorContext(language).catch(() => null),
         ]);
         if (!active) return;
         setData(res);
         setTopOpps(opps.slice(0, 3));
+        setMentorCtx(ctx);
       } catch {
         if (active) setError('Unable to load dashboard metrics. Please ensure the backend API is running.');
       } finally {
@@ -67,7 +71,7 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [language]);
 
   if (loading) return <LoadingState message="Preparing your founder dashboard..." />;
   if (error || !data) {
@@ -83,10 +87,13 @@ export function DashboardPage() {
 
   const name = data.profile?.name || profile?.name || 'Founder';
   const activeTitle =
+    data.active_business_title ||
     data.selected_idea?.title ||
     data.profile?.active_business_title ||
     topOpps[0]?.business_name ||
     'Ready to choose your signature venture';
+
+  const hasActual = Boolean(data.financial_summary.has_actual_records);
 
   const quickActions = [
     { to: '/discover', label: 'Discover Ideas', icon: Lightbulb, desc: 'Match skills to profit' },
@@ -102,7 +109,7 @@ export function DashboardPage() {
       <PageHeader
         eyebrow="Founder Command Center"
         title={`${getGreeting()}, ${name}`}
-        description="Track your business progress, recommended opportunities, financial overview, upcoming milestones, and Sakhi AI guidance."
+        description="Your real saved progress across opportunities, financial models, launch tasks, actual sales records, and Sakhi AI guidance."
         actions={
           <>
             <Link to="/discover">
@@ -129,14 +136,14 @@ export function DashboardPage() {
         <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-gold/15 blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <Badge variant="gold">Active Venture Focus</Badge>
+            <Badge variant="gold">Current Business Focus</Badge>
             <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-ivory">
               {activeTitle}
             </h2>
             <p className="text-sm text-ivory/80 leading-relaxed">
               {data.selected_idea?.summary ||
                 topOpps[0]?.business_description ||
-                'Complete onboarding or pick an AI-matched idea in Idea Discovery to unlock tailored milestones and simulations.'}
+                'Complete onboarding or discover your top business opportunity to unlock a tailored 30-day launch plan.'}
             </p>
             <div className="pt-1 space-y-1.5 max-w-md">
               <div className="flex justify-between text-xs font-semibold text-gold-light">
@@ -172,34 +179,34 @@ export function DashboardPage() {
         </div>
       </motion.div>
 
-      {/* Staggered KPI Row */}
+      {/* Real Saved Workspace Metrics (No fabricated revenue/orders!) */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
-            label: 'Revenue Overview',
-            value: formatCompactINR(data.financial_summary.total_revenue),
-            hint: `Latest entry: ${formatINR(data.financial_summary.latest_month_revenue)}`,
-            icon: <TrendingUp className="h-5 w-5" />,
+            label: 'Business Ideas Discovered',
+            value: data.ideas_count,
+            hint: `${data.brands_count} brand kit(s) created`,
+            icon: <Lightbulb className="h-5 w-5" />,
             accent: 'forest' as const,
           },
           {
-            label: 'Net Profit Tracked',
-            value: formatCompactINR(data.financial_summary.total_profit),
-            hint: `${data.simulations_count} saved financial models`,
-            icon: <Sparkles className="h-5 w-5" />,
+            label: 'Financial Models Created',
+            value: data.simulations_count,
+            hint: `${data.campaigns_count} marketing draft(s)`,
+            icon: <Calculator className="h-5 w-5" />,
             accent: 'gold' as const,
           },
           {
-            label: 'Total Orders',
-            value: data.financial_summary.total_orders,
-            hint: `${data.ideas_count} discovered opportunities`,
-            icon: <ShoppingBag className="h-5 w-5" />,
+            label: 'Launch Roadmap Progress',
+            value: `${data.roadmap_summary.progress_pct}%`,
+            hint: `${data.roadmap_summary.in_progress} currently in progress`,
+            icon: <TrendingUp className="h-5 w-5" />,
             accent: 'terracotta' as const,
           },
           {
             label: 'Tasks Completed',
             value: `${data.roadmap_summary.done}/${data.roadmap_summary.total}`,
-            hint: `${data.roadmap_summary.in_progress} currently in progress`,
+            hint: 'Saved in your database',
             icon: <CheckCircle2 className="h-5 w-5" />,
             accent: 'sage' as const,
           },
@@ -215,51 +222,20 @@ export function DashboardPage() {
         ))}
       </div>
 
-      {/* Recommended Opportunities */}
-      {topOpps.length > 0 && (
-        <section aria-labelledby="recommended-opps-heading" className="space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 id="recommended-opps-heading" className="font-editorial text-xl font-semibold text-forest-800">
-              Recommended Opportunities
-            </h3>
-            <Link to="/discover">
-              <Button variant="ghost" size="sm">
-                Compare All <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {topOpps.map((opp) => (
-              <Link key={opp.id} to="/discover" className="surface-card-hover p-5 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
-                    <Badge variant="default">{opp.difficulty_level}</Badge>
-                    <Badge variant="gold">{opp.feasibility.overall_score}/100</Badge>
-                  </div>
-                  <h4 className="font-editorial text-lg font-bold text-forest-800 leading-snug">
-                    {opp.business_name}
-                  </h4>
-                  <p className="text-xs text-charcoal/70 mt-1.5 line-clamp-2">{opp.business_description}</p>
-                </div>
-                <div className="flex items-center justify-between text-xs pt-2 border-t border-forest-50">
-                  <span className="font-semibold text-forest-700">{opp.investment_label}</span>
-                  <span className="font-bold text-terracotta-dark inline-flex items-center gap-1">
-                    Explore <ArrowRight className="h-3 w-3" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Financial Chart + Upcoming Roadmap Tasks */}
+      {/* Actual Financial Overview (Shows Empty State when no real records exist!) */}
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>Financial Overview</CardTitle>
-              <CardDescription>Starter trajectory & growth snapshot (INR)</CardDescription>
+              <div className="flex items-center gap-2">
+                <CardTitle>Actual Financial Overview</CardTitle>
+                <Badge variant={hasActual ? 'success' : 'outline'}>
+                  {hasActual ? 'Actual Records' : 'No Records Yet'}
+                </Badge>
+              </div>
+              <CardDescription>
+                Displays revenue, expenses, and net profit strictly from orders and expenses you record.
+              </CardDescription>
             </div>
             <Link to="/growth">
               <Button variant="ghost" size="sm">
@@ -267,30 +243,84 @@ export function DashboardPage() {
               </Button>
             </Link>
           </CardHeader>
-          <CardContent className="h-[290px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.growth_series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#164B35" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#164B35" stopOpacity={0.02} />
-                  </linearGradient>
-                  <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#C77B58" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#C77B58" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#dce9dc" />
-                <XAxis dataKey="month_label" tick={{ fill: '#252C27', fontSize: 12 }} />
-                <YAxis tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} tick={{ fill: '#252C27', fontSize: 12 }} />
-                <Tooltip
-                  formatter={(value: number) => formatINR(value)}
-                  contentStyle={{ borderRadius: '14px', border: '1px solid #dce9dc', backgroundColor: '#fff9ef' }}
-                />
-                <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#164B35" strokeWidth={2.5} fill="url(#revGrad)" />
-                <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#C77B58" strokeWidth={2} fill="url(#expGrad)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          <CardContent className="space-y-4">
+            {hasActual ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl bg-ivory border border-forest-100 p-3">
+                    <p className="text-[10px] font-bold uppercase text-charcoal/55">Revenue</p>
+                    <p className="font-bold text-forest-800 text-base mt-0.5">
+                      {formatCompactINR(data.financial_summary.total_revenue)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-ivory border border-forest-100 p-3">
+                    <p className="text-[10px] font-bold uppercase text-charcoal/55">Expenses</p>
+                    <p className="font-bold text-terracotta-dark text-base mt-0.5">
+                      {formatCompactINR(data.financial_summary.total_expenses)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+                    <p className="text-[10px] font-bold uppercase text-emerald-900">Net Profit</p>
+                    <p className="font-bold text-emerald-900 text-base mt-0.5">
+                      {formatCompactINR(data.financial_summary.total_profit)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-sage/45 border border-forest-100 p-3">
+                    <p className="text-[10px] font-bold uppercase text-forest-800">Orders</p>
+                    <p className="font-bold text-forest-800 text-base mt-0.5">
+                      {data.financial_summary.total_orders}
+                    </p>
+                  </div>
+                </div>
+                <div className="h-[240px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data.growth_series} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#164B35" stopOpacity={0.32} />
+                          <stop offset="95%" stopColor="#164B35" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#C77B58" stopOpacity={0.28} />
+                          <stop offset="95%" stopColor="#C77B58" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#dce9dc" />
+                      <XAxis dataKey="month_label" tick={{ fill: '#252C27', fontSize: 12 }} />
+                      <YAxis tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} tick={{ fill: '#252C27', fontSize: 12 }} />
+                      <Tooltip
+                        formatter={(value: number) => formatINR(value)}
+                        contentStyle={{ borderRadius: '14px', border: '1px solid #dce9dc', backgroundColor: '#fff9ef' }}
+                      />
+                      <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#164B35" strokeWidth={2.5} fill="url(#revGrad)" />
+                      <Area type="monotone" dataKey="expenses" name="Expenses" stroke="#C77B58" strokeWidth={2} fill="url(#expGrad)" />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-forest-200 bg-ivory/65 p-8 text-center space-y-3">
+                <ShoppingBag className="h-9 w-9 text-gold mx-auto" />
+                <h4 className="font-editorial text-xl font-semibold text-forest-800">
+                  No real sales or expenses logged yet
+                </h4>
+                <p className="text-sm text-charcoal/70 max-w-md mx-auto">
+                  We never show sample revenue as your actual performance. Record your first real order or expense in Growth Tracker, or test hypothetical projections in Business Simulator.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                  <Link to="/growth">
+                    <Button size="sm">
+                      <Plus className="h-4 w-4" /> Record First Order
+                    </Button>
+                  </Link>
+                  <Link to="/business-simulator">
+                    <Button size="sm" variant="outline">
+                      Open Simulator
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -307,7 +337,7 @@ export function DashboardPage() {
           <CardContent className="space-y-3">
             {data.next_tasks.length === 0 ? (
               <p className="text-sm text-charcoal/70 py-8 text-center">
-                All tasks completed! Generate a new phase in your Roadmap.
+                All tasks completed! Generate a new 30-day plan in Roadmap.
               </p>
             ) : (
               data.next_tasks.map((task) => (
@@ -332,20 +362,73 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* Dedicated AI Mentor Access Spotlight */}
+      {/* Recommended Opportunities */}
+      {topOpps.length > 0 && (
+        <section aria-labelledby="recommended-opps-heading" className="space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="recommended-opps-heading" className="font-editorial text-xl font-semibold text-forest-800">
+              Recommended Opportunities
+            </h3>
+            <Link to="/discover">
+              <Button variant="ghost" size="sm">
+                Compare All <ArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {topOpps.map((opp) => (
+              <Link key={opp.id} to="/discover" className="surface-card-hover p-5 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                    <Badge variant="default">{opp.difficulty_level}</Badge>
+                    <Badge variant="gold">Feasibility {opp.feasibility.overall_score}/100</Badge>
+                  </div>
+                  <h4 className="font-editorial text-lg font-bold text-forest-800 leading-snug">
+                    {opp.business_name}
+                  </h4>
+                  <p className="text-xs text-charcoal/70 mt-1.5 line-clamp-2">{opp.business_description}</p>
+                </div>
+                <div className="flex items-center justify-between text-xs pt-2 border-t border-forest-50">
+                  <span className="font-semibold text-forest-700">{opp.investment_label}</span>
+                  <span className="font-bold text-terracotta-dark inline-flex items-center gap-1">
+                    Explore <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* AI Mentor Suggestions Card */}
       <Card className="bg-sage/45 border-forest-200/80">
         <CardContent className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-start gap-4 max-w-2xl">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest-600 text-gold shrink-0 shadow-soft">
               <MessageSquareHeart className="h-6 w-6" />
             </span>
-            <div>
+            <div className="space-y-2">
               <h3 className="font-editorial text-xl font-semibold text-forest-800">
-                Need quick advice on pricing, marketing, or loans?
+                Sakhi AI Mentor Suggestions
               </h3>
-              <p className="text-sm text-charcoal/75 mt-1">
-                Sakhi AI reads your active venture, budget, simulator results, and roadmap progress — ask by typing or speaking in English, Hindi, or Marathi.
+              <p className="text-sm text-charcoal/75">
+                {mentorCtx?.pending_marketing_tasks
+                  ? `You have ${mentorCtx.pending_marketing_tasks} marketing/branding task(s) pending. Ask Sakhi AI for a quick step-by-step start.`
+                  : 'Get practical guidance tailored to your skills, budget, simulator assumptions, and roadmap progress.'}
               </p>
+              {mentorCtx?.suggested_questions && mentorCtx.suggested_questions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {mentorCtx.suggested_questions.slice(0, 2).map((q) => (
+                    <Link
+                      key={q}
+                      to="/mentor"
+                      className="rounded-full bg-white/85 border border-forest-200 px-3 py-1 text-[11px] font-semibold text-forest-800 hover:bg-white transition-colors"
+                    >
+                      “{q}”
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           <Link to="/mentor" className="shrink-0">

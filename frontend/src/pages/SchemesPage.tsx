@@ -104,6 +104,10 @@ export function SchemesPage() {
                   <p className="text-xs text-terracotta-dark font-semibold">{scheme.interest_or_subsidy}</p>
                 </div>
 
+                {scheme.description && (
+                  <p className="text-sm text-charcoal/80 leading-relaxed">{scheme.description}</p>
+                )}
+
                 <p className="text-sm text-charcoal/80 leading-relaxed">
                   <span className="font-bold text-forest-800">Eligibility: </span>
                   {scheme.eligibility}
@@ -129,6 +133,24 @@ export function SchemesPage() {
                     ))}
                   </div>
                 )}
+
+                <div className="rounded-xl border border-forest-100 bg-white p-3 space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-forest-800">
+                    Application Procedure
+                  </p>
+                  {(scheme.application_procedure && scheme.application_procedure.length > 0
+                    ? scheme.application_procedure
+                    : [
+                        'Verify latest scheme guidelines and eligibility on the official portal below.',
+                        'Prepare KYC, bank details, and a simple project/cost summary.',
+                        'Apply directly via the official .gov.in portal or authorized bank branch.',
+                      ]
+                  ).map((step, i) => (
+                    <p key={i} className="text-xs text-charcoal/80">
+                      {i + 1}. {step}
+                    </p>
+                  ))}
+                </div>
 
                 <div className="pt-2 space-y-2 border-t border-forest-50">
                   <p className="text-[11px] text-charcoal/55">

@@ -6,6 +6,7 @@ GOVERNMENT_SCHEMES = [
         "name": "Pradhan Mantri Mudra Yojana (PMMY)",
         "agency": "Ministry of Finance / MUDRA",
         "category": "Collateral-Free Loan",
+        "description": "Supports non-corporate, non-farm micro and small enterprises with collateral-free credit through banks and financial institutions.",
         "max_support": "Up to ₹10,00,000 (Shishu ₹50K, Kishore ₹5L, Tarun ₹10L)",
         "interest_or_subsidy": "Bank-linked interest; no collateral required",
         "eligibility": "Any Indian citizen (including women) starting or scaling a non-farm micro/small enterprise.",
@@ -19,6 +20,11 @@ GOVERNMENT_SCHEMES = [
             "Simple business plan / quotation of equipment",
             "Recent passport photos & bank account details",
             "Udyam Registration (recommended)",
+        ],
+        "application_procedure": [
+            "Visit the official MUDRA portal or nearest participating bank branch.",
+            "Prepare your basic business cost estimate and KYC documents.",
+            "Submit the Shishu/Kishore/Tarun loan form (or check JanSamarth portal) and track verification.",
         ],
         "highlights": [
             "No collateral or third-party guarantor needed",

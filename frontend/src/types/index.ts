@@ -183,11 +183,13 @@ export interface SchemeItem {
   name: string;
   agency: string;
   category: string;
+  description?: string;
   max_support: string;
   interest_or_subsidy: string;
   eligibility: string;
   benefits?: string[];
   required_documents?: string[];
+  application_procedure?: string[];
   highlights: string[];
   official_url: string;
   best_for: string;
@@ -199,6 +201,7 @@ export interface SchemeItem {
 export interface DashboardData {
   profile: UserProfile | null;
   selected_idea: BusinessIdea | null;
+  active_business_title?: string | null;
   ideas_count: number;
   simulations_count: number;
   brands_count: number;
@@ -210,7 +213,9 @@ export interface DashboardData {
     progress_pct: number;
   };
   financial_summary: {
+    has_actual_records: boolean;
     total_revenue: number;
+    total_expenses: number;
     total_profit: number;
     total_orders: number;
     latest_month_revenue: number;

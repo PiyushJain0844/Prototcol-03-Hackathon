@@ -165,8 +165,8 @@ export function HeroScene3D() {
 
     // 5. Floating textured business cards (digital entrepreneurship + financial planning)
     const textures: THREE.CanvasTexture[] = [];
-    const oppTex = createCardTexture('#FFF9EF', '#164B35', 'Skill Match', '96% Feasibility', [22, 34, 44, 56]);
-    const finTex = createCardTexture('#F2F7F1', '#D6AD60', 'Profit Plan', '₹31.4K / month', [18, 30, 46, 54]);
+    const oppTex = createCardTexture('#FFF9EF', '#164B35', 'Skill Match', 'Feasibility Check', [22, 34, 44, 56]);
+    const finTex = createCardTexture('#F2F7F1', '#D6AD60', 'Profit Plan', 'Scenario Preview', [18, 30, 46, 54]);
     textures.push(oppTex, finTex);
 
     const cardSpecs = [

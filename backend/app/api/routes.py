@@ -237,20 +237,46 @@ def get_dashboard(db: Session = Depends(get_db)):
 
     actual_orders = db.query(BusinessOrder).filter(BusinessOrder.order_status != "cancelled").all()
     actual_expenses = db.query(BusinessExpense).all()
-    if actual_orders or actual_expenses:
-        total_revenue = sum(o.total_amount for o in actual_orders)
-        total_expenses = sum(e.amount for e in actual_expenses)
-        total_orders = len(actual_orders)
-        latest_month_rev = actual_orders[-1].total_amount if actual_orders else 0
-    else:
-        total_revenue = sum(g.revenue for g in growth)
-        total_expenses = sum(g.expenses for g in growth)
-        total_orders = sum(g.orders for g in growth)
-        latest_month_rev = growth[-1].revenue if growth else 0
+    has_actual_records = bool(actual_orders or actual_expenses)
+
+    total_revenue = round(sum(o.total_amount for o in actual_orders), 2) if has_actual_records else 0.0
+    total_expenses = round(sum(e.amount for e in actual_expenses), 2) if has_actual_records else 0.0
+    total_orders = len(actual_orders) if has_actual_records else 0
+    latest_month_rev = round(actual_orders[-1].total_amount, 2) if actual_orders else 0.0
+
+    actual_monthly_series: list[dict] = []
+    if has_actual_records:
+        buckets: dict[str, dict[str, float]] = defaultdict(lambda: {"revenue": 0.0, "expenses": 0.0, "orders": 0})
+        for o in actual_orders:
+            ym = (o.order_date or "")[:7] or "Current"
+            buckets[ym]["revenue"] += o.total_amount
+            buckets[ym]["orders"] += 1
+        for e in actual_expenses:
+            ym = (e.expense_date or "")[:7] or "Current"
+            buckets[ym]["expenses"] += e.amount
+        actual_monthly_series = [
+            {
+                "id": idx + 1,
+                "month_label": ym,
+                "revenue": round(vals["revenue"], 2),
+                "expenses": round(vals["expenses"], 2),
+                "orders": int(vals["orders"]),
+                "customers": int(vals["orders"]),
+                "notes": "Actual recorded entries",
+            }
+            for idx, (ym, vals) in enumerate(sorted(buckets.items()))
+        ]
+
+    # Prefer latest active LaunchPlan business title if profile hasn't selected a legacy idea
+    active_business_title = (
+        (profile.active_business_title if profile and profile.active_business_title else None)
+        or (latest_plan.business_name if latest_plan else None)
+    )
 
     return {
         "profile": UserProfileResponse.model_validate(profile).model_dump() if profile else None,
         "selected_idea": BusinessIdeaResponse.model_validate(ideas[0]).model_dump() if ideas else None,
+        "active_business_title": active_business_title,
         "ideas_count": db.query(BusinessIdea).count() + db.query(OpportunityRecord).count(),
         "simulations_count": db.query(SimulationRecord).count() + db.query(FinancialScenario).count(),
         "brands_count": db.query(BrandAsset).count(),
@@ -262,12 +288,14 @@ def get_dashboard(db: Session = Depends(get_db)):
             "progress_pct": round((done_tasks / total_tasks) * 100) if total_tasks else 0,
         },
         "financial_summary": {
+            "has_actual_records": has_actual_records,
             "total_revenue": total_revenue,
-            "total_profit": total_revenue - total_expenses,
+            "total_expenses": total_expenses,
+            "total_profit": round(total_revenue - total_expenses, 2),
             "total_orders": total_orders,
             "latest_month_revenue": latest_month_rev,
         },
-        "growth_series": [GrowthEntryResponse.model_validate(g).model_dump() for g in growth],
+        "growth_series": actual_monthly_series,
         "recent_simulations": [SimulationResponse.model_validate(s).model_dump() for s in sims],
         "next_tasks": next_tasks_payload,
     }

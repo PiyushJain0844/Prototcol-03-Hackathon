@@ -3,11 +3,15 @@ import { Link, Outlet } from 'react-router-dom';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import { BrandLogo, LanguageSwitcher } from '@/components/BrandElements';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/feedback';
 import { useApp } from '@/context/AppContext';
 import { UI_STRINGS } from '@/utils';
 
+type FooterModal = 'about' | 'contact' | 'privacy' | 'terms' | null;
+
 export function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [footerModal, setFooterModal] = useState<FooterModal>(null);
   const { language } = useApp();
   const t = UI_STRINGS[language];
 
@@ -149,12 +153,79 @@ export function PublicLayout() {
               </ul>
             </div>
           </div>
-          <div className="mt-10 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ivory/60">
-            <span>© {new Date().getFullYear()} UdyamSakhi. Empowering Women Entrepreneurs.</span>
-            <span>English • हिंदी • मराठी</span>
+          <div className="mt-10 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ivory/65">
+            <span>© {new Date().getFullYear()} UdyamSakhi. Built for women entrepreneurs.</span>
+            <div className="flex flex-wrap items-center gap-4">
+              {(
+                [
+                  { k: 'about', l: 'About' },
+                  { k: 'contact', l: 'Contact' },
+                  { k: 'privacy', l: 'Privacy Policy' },
+                  { k: 'terms', l: 'Terms' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.k}
+                  type="button"
+                  onClick={() => setFooterModal(item.k)}
+                  className="hover:text-ivory underline-offset-4 hover:underline"
+                >
+                  {item.l}
+                </button>
+              ))}
+              <span className="text-ivory/45">English • हिंदी • मराठी</span>
+            </div>
           </div>
         </div>
       </footer>
+
+      <Dialog
+        open={footerModal !== null}
+        onClose={() => setFooterModal(null)}
+        title={
+          footerModal === 'about'
+            ? 'About UdyamSakhi'
+            : footerModal === 'contact'
+              ? 'Contact & Support'
+              : footerModal === 'privacy'
+                ? 'Privacy Policy'
+                : 'Terms of Use'
+        }
+      >
+        <div className="text-sm text-charcoal/80 leading-relaxed space-y-3">
+          {footerModal === 'about' && (
+            <p>
+              UdyamSakhi (“From Skills to Startups. From Ideas to Independence.”) is a multilingual
+              AI entrepreneurship companion created to help women transform everyday skills into
+              practical, financially clear small businesses.
+            </p>
+          )}
+          {footerModal === 'contact' && (
+            <p>
+              For hackathon evaluation, feedback, or feature requests, reach the project team via
+              the connected GitHub repository or raise an issue directly in the repo.
+            </p>
+          )}
+          {footerModal === 'privacy' && (
+            <p>
+              Your onboarding profile, saved ideas, simulations, and orders are stored inside the
+              application database solely to personalize your workspace. API keys remain strictly
+              server-side and are never exposed to the browser. Avoid entering sensitive personal
+              identifiers (such as Aadhaar/PAN numbers) into free-text chat fields.
+            </p>
+          )}
+          {footerModal === 'terms' && (
+            <p>
+              All feasibility scores, financial simulations, and AI suggestions are indicative
+              educational guidance — never financial, legal, or guaranteed income advice. Always
+              verify government scheme rules and eligibility directly on official .gov.in portals.
+            </p>
+          )}
+          <div className="flex justify-end pt-2">
+            <Button size="sm" onClick={() => setFooterModal(null)}>Close</Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

@@ -205,7 +205,9 @@ def test_complete_12_step_user_journey(api_url):
     djson = dash.json()
     assert djson["roadmap_summary"]["total"] == 12
     assert djson["roadmap_summary"]["done"] == 1
+    assert djson["financial_summary"]["has_actual_records"] is True
     assert djson["financial_summary"]["total_orders"] >= 1
+    assert "active_business_title" in djson
 
     # Cleanup synthetic test records created by this E2E run
     requests.delete(f"{api_url}/api/growth/orders/{ord_r.json()['id']}", timeout=5)
