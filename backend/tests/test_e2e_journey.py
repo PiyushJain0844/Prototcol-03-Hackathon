@@ -45,7 +45,12 @@ def api_url():
 
 
 def test_complete_12_step_user_journey(api_url):
-    # 1. Health & security headers
+    # 1. Health (/health & /api/health) & security headers
+    root_h = requests.get(f"{api_url}/health", timeout=5)
+    assert root_h.status_code == 200
+    assert root_h.json()["status"] == "ok"
+    assert "connected" in root_h.json()["database"]
+
     h = requests.get(f"{api_url}/api/health", timeout=5)
     assert h.status_code == 200
     assert h.headers.get("x-content-type-options") == "nosniff"
@@ -254,3 +259,17 @@ def test_ai_rate_limit_429_and_timeout_fallbacks():
         )
         assert res_to["is_demo"] is True
         assert "timeout" in res_to["data_source_note"]
+
+
+def test_database_url_normalization_for_postgres():
+    from backend.app.core.config import normalize_database_url
+
+    assert (
+        normalize_database_url("postgres://user:pass@host:5432/db")
+        == "postgresql://user:pass@host:5432/db"
+    )
+    assert (
+        normalize_database_url("sqlite:////var/data/udyamsakhi.db")
+        == "sqlite:////var/data/udyamsakhi.db"
+    )
+    assert normalize_database_url("") == "sqlite:///./udyamsakhi.db"

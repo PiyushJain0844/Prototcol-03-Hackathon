@@ -188,16 +188,40 @@ Capture screenshots of the live local demo (`http://127.0.0.1:5173`) and place t
 - Contextual AI Mentor with Voice Controls (`/mentor`)
 - Growth Tracker & Actual Orders Analytics (`/growth`)
 
-## 14. Deployment Configuration & Future Improvements
+## 14. Production Deployment Guide (Vercel + Render)
 
-### Deployment Configs Included
-- **Frontend (Vercel):** `frontend/vercel.json` with SPA fallback rewrites and security headers. Set `VITE_API_BASE_URL` to your deployed backend `/api` URL.
-- **Backend (Render):** `render.yaml` pointing to `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`. Set `GEMINI_API_KEY` and `CORS_ORIGINS` (your Vercel domain) in Render dashboard.
+> **Status:** Deployment configurations are audited and ready locally; live cloud deployment has **not** yet been triggered. Follow the steps below to publish UdyamSakhi to production.
 
-*(Note: Deployment configuration files are prepared and verified locally; live cloud deployment should be triggered in your Vercel/Render accounts.)*
+### Step A — Deploy Backend on Render (`render.yaml`)
+1. Push this repository to GitHub (already synced on `origin/main`).
+2. In Render Dashboard → **New** → **Blueprint**, select this repository (`render.yaml`).
+   - Provisions **PostgreSQL (`udyamsakhi-db`)** so data persists permanently across redeploys (Render's ephemeral container filesystem is **not** used for permanent storage).
+   - Starts FastAPI with:
+     ```bash
+     uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+     ```
+   - Monitors health via **`GET /health`** (returns `200 OK` when DB responds to `SELECT 1`, else `503`).
+3. Set the following secret/environment variables in Render:
+   - `GEMINI_API_KEY`: your Google Gemini API key (optional; server-side only — leave blank for honest Demo Mode)
+   - `FRONTEND_URL`: your deployed Vercel URL (e.g., `https://udyamsakhi.vercel.app`)
+   - `CORS_ORIGINS`: comma-separated allowed origins (e.g., `https://udyamsakhi.vercel.app`)
+   - *(Optional SQLite Persistent Disk alternative on Starter plan instead of PostgreSQL)*: mount a disk at `/var/data` and set `DATABASE_URL=sqlite:////var/data/udyamsakhi.db`.
+
+### Step B — Deploy Frontend on Vercel (`frontend/vercel.json`)
+1. In Vercel Dashboard → **Add New Project**, import this repository.
+2. Set **Root Directory** to `frontend` (Vercel automatically reads `frontend/vercel.json` for Vite build, SPA route rewrites, and security headers).
+3. Add Environment Variable:
+   - `VITE_API_BASE_URL`: `https://<your-render-service>.onrender.com/api`
+   - *(No `localhost` fallback is used in production builds.)*
+4. Deploy, then copy the live Vercel URL back into Render's `FRONTEND_URL` / `CORS_ORIGINS` and redeploy the backend if needed.
+
+### Step C — Post-Deployment Smoke Checklist
+- Verify `GET https://<render-url>/health` returns `{"status": "ok", "database": "postgresql-connected", ...}`
+- Verify direct reload on `https://<vercel-url>/dashboard` and `/discover` serves the SPA (no `404`)
+- Complete onboarding → opportunity generation → simulator → roadmap → order entry and confirm persistence across refresh
 
 ### Future Improvements
-- User authentication with JWT/OAuth and multi-tenant PostgreSQL database
+- User authentication with JWT/OAuth and multi-tenant PostgreSQL access controls
 - Live verified government scheme API sync + regional state scheme filters
 - Direct WhatsApp Business API sharing and printable PDF launch kits
 - AI image generation for logos & social media poster templates

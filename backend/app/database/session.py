@@ -1,18 +1,29 @@
 from collections.abc import Generator
-from sqlalchemy import create_engine
+from pathlib import Path
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 
 from backend.app.core.config import get_settings
 
 settings = get_settings()
 
-connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
+is_sqlite = settings.DATABASE_URL.startswith("sqlite")
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    future=True,
-)
+if is_sqlite and settings.DATABASE_URL != "sqlite:///:memory:":
+    # Ensure parent folder exists when using a persistent mount (e.g. /var/data/udyamsakhi.db)
+    raw_path = settings.DATABASE_URL.replace("sqlite:////", "/").replace("sqlite:///", "")
+    if raw_path and raw_path != ":memory:":
+        Path(raw_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+
+engine_kwargs: dict = {"future": True}
+if is_sqlite:
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    # Managed PostgreSQL reliability settings for Render / cloud deployments
+    engine_kwargs["pool_pre_ping"] = True
+    engine_kwargs["pool_recycle"] = 300
+
+engine = create_engine(settings.DATABASE_URL, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 
@@ -27,14 +38,22 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
+def check_db_connection() -> bool:
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
 def init_db() -> None:
-    from sqlalchemy import text
     from backend.app.models import entities  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 
     # Lightweight idempotent SQLite column migrations for evolved studio tables
-    if settings.DATABASE_URL.startswith("sqlite"):
+    if is_sqlite:
         migrations = [
             ("brand_assets", "business_category", "TEXT DEFAULT 'Small Business'"),
             ("brand_assets", "business_description", "TEXT DEFAULT ''"),

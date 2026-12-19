@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from backend.app.api.routes import router as api_router
 from backend.app.core.config import get_settings
-from backend.app.database.session import init_db
+from backend.app.database.session import check_db_connection, init_db
 
 logger = logging.getLogger("udyamsakhi")
 settings = get_settings()
@@ -63,5 +63,23 @@ def root():
         "name": "UdyamSakhi API",
         "tagline": "From Skills to Startups. From Ideas to Independence.",
         "docs": "/docs",
-        "health": "/api/health",
+        "health": "/health",
+        "api_health": "/api/health",
     }
+
+
+@app.get("/health")
+def health():
+    db_ok = check_db_connection()
+    status_code = 200 if db_ok else 503
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "status": "ok" if db_ok else "degraded",
+            "app_name": settings.APP_NAME,
+            "environment": settings.APP_ENV,
+            "database": f"{settings.database_backend}-connected" if db_ok else "disconnected",
+            "ai_mode": "gemini-live" if settings.ai_enabled else "curated-fallback",
+            "gemini_model": settings.GEMINI_MODEL,
+        },
+    )

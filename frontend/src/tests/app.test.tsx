@@ -6,7 +6,23 @@ import { Button } from '@/components/ui/button';
 import { Badge, Dialog } from '@/components/ui/feedback';
 import { LanguageSwitcher, StatCard } from '@/components/BrandElements';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { resolveApiBaseUrl } from '@/services/api';
 import { formatCompactINR, formatINR, UI_STRINGS } from '@/utils';
+
+describe('Production API Base URL Configuration', () => {
+  it('never falls back to localhost in production builds', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(resolveApiBaseUrl('', true)).toBe('/api');
+    expect(resolveApiBaseUrl('https://udyamsakhi-api.onrender.com', true)).toBe(
+      'https://udyamsakhi-api.onrender.com/api'
+    );
+    expect(resolveApiBaseUrl('https://udyamsakhi-api.onrender.com/api/', true)).toBe(
+      'https://udyamsakhi-api.onrender.com/api'
+    );
+    expect(resolveApiBaseUrl('', false)).toBe('http://127.0.0.1:8000/api');
+    warnSpy.mockRestore();
+  });
+});
 
 describe('Currency & Multilingual Utilities', () => {
   it('formats Indian Rupees accurately', () => {

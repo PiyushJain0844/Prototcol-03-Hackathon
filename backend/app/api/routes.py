@@ -143,11 +143,14 @@ def _ensure_seed_data(db: Session, user_id: int | None = None) -> None:
 
 @router.get("/health", response_model=HealthResponse)
 def health_check():
+    from backend.app.database.session import check_db_connection
+
     settings = get_settings()
+    db_ok = check_db_connection()
     return HealthResponse(
-        status="ok",
+        status="ok" if db_ok else "degraded",
         app_name=settings.APP_NAME,
-        database="sqlite-connected",
+        database=f"{settings.database_backend}-connected" if db_ok else "disconnected",
         ai_mode="gemini-live" if settings.ai_enabled else "curated-fallback",
         gemini_model=settings.GEMINI_MODEL,
     )

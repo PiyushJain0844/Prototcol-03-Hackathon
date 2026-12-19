@@ -35,7 +35,28 @@ import type {
   UserProfile,
 } from '@/types';
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+export function resolveApiBaseUrl(rawEnvUrl?: string, isProd = true): string {
+  const trimmed = (rawEnvUrl || '').trim().replace(/\/+$/, '');
+  if (trimmed) {
+    return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+  }
+  if (isProd) {
+    console.warn(
+      'VITE_API_BASE_URL is not configured for production. Falling back to relative /api path.'
+    );
+    return '/api';
+  }
+  return 'http://127.0.0.1:8000/api';
+}
+
+const configuredApiUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
+const baseURL = import.meta.env.PROD
+  ? configuredApiUrl.trim()
+    ? configuredApiUrl.trim().replace(/\/+$/, '').endsWith('/api')
+      ? configuredApiUrl.trim().replace(/\/+$/, '')
+      : `${configuredApiUrl.trim().replace(/\/+$/, '')}/api`
+    : '/api'
+  : resolveApiBaseUrl(configuredApiUrl, false);
 
 export const apiClient = axios.create({
   baseURL,
