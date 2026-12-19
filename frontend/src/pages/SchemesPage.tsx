@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, Landmark, Search } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FileText, Info, Landmark, Search } from 'lucide-react';
 import { api } from '@/services/api';
 import { PageHeader } from '@/components/BrandElements';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -43,12 +43,21 @@ export function SchemesPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-16">
       <PageHeader
-        eyebrow="Funding & Support Ecosystem"
-        title="Government Schemes for Women Entrepreneurs"
-        description="Discover collateral-free loans, capital subsidies, toolkit grants, and official registrations built to support women-led businesses in India."
+        eyebrow="Government Support Discovery"
+        title="Entrepreneurship Schemes & Official Portals"
+        description="Reference overview of major Indian schemes supporting women founders — always confirm latest eligibility, subsidy slabs, and deadlines directly on the official .gov.in portal."
       />
+
+      <div className="rounded-2xl border border-gold/55 bg-gold-light/40 px-4 py-3 text-xs text-forest-900 flex items-start gap-2.5">
+        <Info className="h-4 w-4 shrink-0 mt-0.5" />
+        <p>
+          <strong>Verification Notice:</strong> Scheme summaries below are reference guides linking
+          directly to official government portals. Live government API feeds are not connected —
+          always verify current eligibility, limits, and required documents on the official source before applying.
+        </p>
+      </div>
 
       <Card>
         <CardContent className="p-4 flex flex-col sm:flex-row gap-3">
@@ -57,31 +66,24 @@ export function SchemesPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Mudra, PMEGP, tailoring, SHG, subsidy..."
+              placeholder="Search Mudra, PMEGP, tailoring, SHG, Udyam..."
               className="pl-10"
             />
           </div>
-          <Select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="sm:w-64"
-          >
+          <Select value={category} onChange={(e) => setCategory(e.target.value)} className="sm:w-64">
             {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
+              <option key={c} value={c}>{c}</option>
             ))}
           </Select>
         </CardContent>
       </Card>
 
       {loading ? (
-        <LoadingState message="Searching verified schemes..." />
+        <LoadingState message="Loading scheme directory..." />
       ) : schemes.length === 0 ? (
         <Card className="p-10 text-center">
           <Landmark className="h-10 w-10 text-gold mx-auto mb-3" />
           <p className="font-semibold text-forest-800">No schemes matched your search.</p>
-          <p className="text-sm text-charcoal/65 mt-1">Try clearing filters or searching another keyword.</p>
         </Card>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
@@ -97,7 +99,7 @@ export function SchemesPage() {
               </CardHeader>
 
               <CardContent className="flex-1 flex flex-col justify-between space-y-4">
-                <div className="rounded-2xl bg-ivory p-4 border border-forest-100 space-y-1.5">
+                <div className="rounded-2xl bg-ivory p-4 border border-forest-100 space-y-1">
                   <p className="text-sm font-bold text-forest-800">{scheme.max_support}</p>
                   <p className="text-xs text-terracotta-dark font-semibold">{scheme.interest_or_subsidy}</p>
                 </div>
@@ -107,25 +109,42 @@ export function SchemesPage() {
                   {scheme.eligibility}
                 </p>
 
-                <ul className="space-y-1.5">
-                  {scheme.highlights.map((h) => (
-                    <li key={h} className="flex items-start gap-2 text-xs text-charcoal/80">
-                      <CheckCircle2 className="h-4 w-4 text-forest-600 shrink-0 mt-0.5" />
-                      <span>{h}</span>
-                    </li>
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-forest-700">Benefits</p>
+                  {(scheme.benefits?.length ? scheme.benefits : scheme.highlights).map((b) => (
+                    <div key={b} className="flex items-start gap-2 text-xs text-charcoal/80">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-forest-600 shrink-0 mt-0.5" />
+                      <span>{b}</span>
+                    </div>
                   ))}
-                </ul>
+                </div>
 
-                <div className="pt-2 flex items-center justify-between gap-3 border-t border-forest-50">
-                  <span className="text-xs font-medium text-charcoal/60">Best for: {scheme.best_for}</span>
-                  <a
-                    href={scheme.official_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-forest-700 hover:text-forest-900 shrink-0"
-                  >
-                    Official Portal <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
+                {scheme.required_documents && scheme.required_documents.length > 0 && (
+                  <div className="rounded-xl bg-sage/40 p-3 space-y-1">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-forest-800 flex items-center gap-1">
+                      <FileText className="h-3.5 w-3.5" /> Typical Documents
+                    </p>
+                    {scheme.required_documents.map((doc) => (
+                      <p key={doc} className="text-xs text-forest-900">• {doc}</p>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-2 space-y-2 border-t border-forest-50">
+                  <p className="text-[11px] text-charcoal/55">
+                    <strong>Verification status:</strong> {scheme.last_verified_date || 'Verify live terms on official portal'}
+                  </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-charcoal/65 truncate">Best for: {scheme.best_for}</span>
+                    <a
+                      href={scheme.official_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-forest-700 hover:text-forest-900 shrink-0"
+                    >
+                      Official Source <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
                 </div>
               </CardContent>
             </Card>

@@ -186,10 +186,14 @@ export interface SchemeItem {
   max_support: string;
   interest_or_subsidy: string;
   eligibility: string;
+  benefits?: string[];
+  required_documents?: string[];
   highlights: string[];
   official_url: string;
   best_for: string;
   stage: string;
+  last_verified_date?: string;
+  verification_status?: string;
 }
 
 export interface DashboardData {
@@ -458,4 +462,77 @@ export interface SavedFinancialScenario {
   inputs: Record<string, unknown>;
   results: Record<string, unknown>;
   created_at: string;
+}
+
+// ---------- Growth Orders, Expenses, Milestones & Mentor Context ----------
+export type OrderStatus = 'pending' | 'in_progress' | 'delivered' | 'cancelled';
+export type PaymentStatus = 'unpaid' | 'partial' | 'paid';
+
+export interface BusinessOrder {
+  id: number;
+  customer_name: string;
+  customer_contact: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  total_amount: number;
+  order_status: OrderStatus;
+  payment_status: PaymentStatus;
+  notes: string;
+  order_date: string;
+  created_at: string;
+}
+
+export interface BusinessExpense {
+  id: number;
+  category: string;
+  description: string;
+  amount: number;
+  expense_date: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface BusinessMilestone {
+  id: number;
+  title: string;
+  category: string;
+  milestone_date: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface GrowthSummary {
+  total_revenue: number;
+  collected_revenue: number;
+  total_expenses: number;
+  estimated_net_profit: number;
+  order_count: number;
+  delivered_orders: number;
+  pending_orders: number;
+  paid_orders: number;
+  average_order_value: number;
+  milestones_count: number;
+  data_classification: string;
+  data_note: string;
+}
+
+export interface GrowthAnalytics {
+  monthly_performance: { period: string; revenue: number; expenses: number; profit: number; orders: number }[];
+  product_sales: { product: string; revenue: number; units: number }[];
+  expense_breakdown: { category: string; amount: number }[];
+  order_status_breakdown: { status: string; count: number }[];
+  simulated_reference_note: string;
+  data_classification: string;
+}
+
+export interface MentorContext {
+  active_business: string;
+  skills: string[];
+  budget: number | null;
+  roadmap_progress_pct: number;
+  pending_marketing_tasks: number;
+  actual_orders_count: number;
+  actual_revenue: number;
+  suggested_questions: string[];
 }

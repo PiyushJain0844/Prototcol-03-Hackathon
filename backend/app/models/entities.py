@@ -271,3 +271,46 @@ class LaunchTask(Base):
 
     plan = relationship("LaunchPlan", back_populates="plan_tasks")
 
+
+class BusinessOrder(Base):
+    __tablename__ = "business_orders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    customer_name = Column(String(140), nullable=False)
+    customer_contact = Column(String(80), default="")
+    product_name = Column(String(180), nullable=False)
+    quantity = Column(Integer, default=1, nullable=False)
+    unit_price = Column(Float, nullable=False)
+    total_amount = Column(Float, nullable=False)
+    order_status = Column(String(30), default="pending", nullable=False)  # pending | in_progress | delivered | cancelled
+    payment_status = Column(String(30), default="unpaid", nullable=False)  # unpaid | partial | paid
+    notes = Column(String(260), default="")
+    order_date = Column(String(20), nullable=False)  # YYYY-MM-DD
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class BusinessExpense(Base):
+    __tablename__ = "business_expenses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    category = Column(String(80), nullable=False)
+    description = Column(String(220), nullable=False)
+    amount = Column(Float, nullable=False)
+    expense_date = Column(String(20), nullable=False)  # YYYY-MM-DD
+    notes = Column(String(260), default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class BusinessMilestone(Base):
+    __tablename__ = "business_milestones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    title = Column(String(200), nullable=False)
+    category = Column(String(60), default="Growth")
+    milestone_date = Column(String(20), nullable=False)  # YYYY-MM-DD
+    notes = Column(String(260), default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+

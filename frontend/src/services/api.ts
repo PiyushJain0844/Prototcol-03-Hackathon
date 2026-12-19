@@ -2,21 +2,29 @@ import axios from 'axios';
 import type {
   BrandAsset,
   BreakEvenResponse,
+  BusinessExpense,
   BusinessIdea,
+  BusinessMilestone,
+  BusinessOrder,
   BusinessPreference,
   DashboardData,
   ExperienceLevel,
   FinanceSimulateResponse,
+  GrowthAnalytics,
   GrowthEntry,
+  GrowthSummary,
   HealthStatus,
   LanguageCode,
   LaunchPlan,
   LaunchTask,
   MarketingCampaign,
+  MentorContext,
   MentorMessage,
   OpportunityCompareResponse,
   OpportunityGenerateResponse,
   OpportunityItem,
+  OrderStatus,
+  PaymentStatus,
   PricingResponse,
   RoadmapTask,
   SavedFinancialScenario,
@@ -384,5 +392,91 @@ export const api = {
 
   deleteFinancialScenario: async (id: number): Promise<void> => {
     await apiClient.delete(`/finance/scenarios/${id}`);
+  },
+
+  getMentorContext: async (language: LanguageCode): Promise<MentorContext> => {
+    const { data } = await apiClient.get<MentorContext>('/mentor/context', {
+      params: { language },
+    });
+    return data;
+  },
+
+  listOrders: async (status?: string): Promise<BusinessOrder[]> => {
+    const { data } = await apiClient.get<BusinessOrder[]>('/growth/orders', {
+      params: status && status !== 'all' ? { status } : undefined,
+    });
+    return data;
+  },
+
+  createOrder: async (payload: {
+    customer_name: string;
+    customer_contact?: string;
+    product_name: string;
+    quantity: number;
+    unit_price: number;
+    order_status?: OrderStatus;
+    payment_status?: PaymentStatus;
+    notes?: string;
+    order_date?: string;
+  }): Promise<BusinessOrder> => {
+    const { data } = await apiClient.post<BusinessOrder>('/growth/orders', payload);
+    return data;
+  },
+
+  updateOrder: async (
+    orderId: number,
+    payload: { order_status?: OrderStatus; payment_status?: PaymentStatus; notes?: string }
+  ): Promise<BusinessOrder> => {
+    const { data } = await apiClient.patch<BusinessOrder>(`/growth/orders/${orderId}`, payload);
+    return data;
+  },
+
+  deleteOrder: async (orderId: number): Promise<void> => {
+    await apiClient.delete(`/growth/orders/${orderId}`);
+  },
+
+  listExpenses: async (): Promise<BusinessExpense[]> => {
+    const { data } = await apiClient.get<BusinessExpense[]>('/growth/expenses');
+    return data;
+  },
+
+  createExpense: async (payload: {
+    category: string;
+    description: string;
+    amount: number;
+    expense_date?: string;
+    notes?: string;
+  }): Promise<BusinessExpense> => {
+    const { data } = await apiClient.post<BusinessExpense>('/growth/expenses', payload);
+    return data;
+  },
+
+  deleteExpense: async (expenseId: number): Promise<void> => {
+    await apiClient.delete(`/growth/expenses/${expenseId}`);
+  },
+
+  listMilestones: async (): Promise<BusinessMilestone[]> => {
+    const { data } = await apiClient.get<BusinessMilestone[]>('/growth/milestones');
+    return data;
+  },
+
+  createMilestone: async (payload: {
+    title: string;
+    category?: string;
+    milestone_date?: string;
+    notes?: string;
+  }): Promise<BusinessMilestone> => {
+    const { data } = await apiClient.post<BusinessMilestone>('/growth/milestones', payload);
+    return data;
+  },
+
+  getGrowthSummary: async (): Promise<GrowthSummary> => {
+    const { data } = await apiClient.get<GrowthSummary>('/growth/summary');
+    return data;
+  },
+
+  getGrowthAnalytics: async (): Promise<GrowthAnalytics> => {
+    const { data } = await apiClient.get<GrowthAnalytics>('/growth/analytics');
+    return data;
   },
 };

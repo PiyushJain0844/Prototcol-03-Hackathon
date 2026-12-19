@@ -227,10 +227,14 @@ class SchemeItem(BaseModel):
     max_support: str
     interest_or_subsidy: str
     eligibility: str
+    benefits: list[str] = Field(default_factory=list)
+    required_documents: list[str] = Field(default_factory=list)
     highlights: list[str]
     official_url: str
     best_for: str
     stage: str
+    last_verified_date: str = "Not live-verified (reference summary)"
+    verification_status: str = "Reference summary — verify on official portal"
 
 
 class HealthResponse(BaseModel):
@@ -689,4 +693,117 @@ class MarketingStudioResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- Growth Orders, Expenses, Milestones & Analytics ----------
+OrderStatus = Literal["pending", "in_progress", "delivered", "cancelled"]
+PaymentStatus = Literal["unpaid", "partial", "paid"]
+
+
+class BusinessOrderCreate(BaseModel):
+    customer_name: str = Field(..., min_length=1, max_length=140)
+    customer_contact: str = Field(default="", max_length=80)
+    product_name: str = Field(..., min_length=1, max_length=180)
+    quantity: int = Field(default=1, ge=1, le=100000)
+    unit_price: float = Field(..., gt=0)
+    order_status: OrderStatus = "pending"
+    payment_status: PaymentStatus = "unpaid"
+    notes: str = Field(default="", max_length=260)
+    order_date: Optional[str] = None
+
+
+class BusinessOrderPatch(BaseModel):
+    order_status: Optional[OrderStatus] = None
+    payment_status: Optional[PaymentStatus] = None
+    notes: Optional[str] = None
+
+
+class BusinessOrderResponse(BaseModel):
+    id: int
+    customer_name: str
+    customer_contact: str
+    product_name: str
+    quantity: int
+    unit_price: float
+    total_amount: float
+    order_status: str
+    payment_status: str
+    notes: str
+    order_date: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BusinessExpenseCreate(BaseModel):
+    category: str = Field(..., min_length=1, max_length=80)
+    description: str = Field(..., min_length=1, max_length=220)
+    amount: float = Field(..., gt=0)
+    expense_date: Optional[str] = None
+    notes: str = Field(default="", max_length=260)
+
+
+class BusinessExpenseResponse(BaseModel):
+    id: int
+    category: str
+    description: str
+    amount: float
+    expense_date: str
+    notes: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BusinessMilestoneCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=200)
+    category: str = Field(default="Growth", max_length=60)
+    milestone_date: Optional[str] = None
+    notes: str = Field(default="", max_length=260)
+
+
+class BusinessMilestoneResponse(BaseModel):
+    id: int
+    title: str
+    category: str
+    milestone_date: str
+    notes: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GrowthSummaryResponse(BaseModel):
+    total_revenue: float
+    collected_revenue: float
+    total_expenses: float
+    estimated_net_profit: float
+    order_count: int
+    delivered_orders: int
+    pending_orders: int
+    paid_orders: int
+    average_order_value: float
+    milestones_count: int
+    data_classification: str
+    data_note: str
+
+
+class GrowthAnalyticsResponse(BaseModel):
+    monthly_performance: list[dict[str, Any]]
+    product_sales: list[dict[str, Any]]
+    expense_breakdown: list[dict[str, Any]]
+    order_status_breakdown: list[dict[str, Any]]
+    simulated_reference_note: str
+    data_classification: str
+
+
+class MentorContextResponse(BaseModel):
+    active_business: str
+    skills: list[str]
+    budget: Optional[float]
+    roadmap_progress_pct: int
+    pending_marketing_tasks: int
+    actual_orders_count: int
+    actual_revenue: float
+    suggested_questions: list[str]
 

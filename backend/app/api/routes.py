@@ -1,3 +1,5 @@
+from collections import defaultdict
+from datetime import date
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -6,7 +8,10 @@ from backend.app.core.config import get_settings
 from backend.app.database.session import get_db
 from backend.app.models.entities import (
     BrandAsset,
+    BusinessExpense,
     BusinessIdea,
+    BusinessMilestone,
+    BusinessOrder,
     FinancialScenario,
     GrowthEntry,
     LaunchPlan,
@@ -25,12 +30,21 @@ from backend.app.schemas.schemas import (
     BrandStudioResponse,
     BreakEvenRequest,
     BreakEvenResponse,
+    BusinessExpenseCreate,
+    BusinessExpenseResponse,
     BusinessIdeaResponse,
+    BusinessMilestoneCreate,
+    BusinessMilestoneResponse,
+    BusinessOrderCreate,
+    BusinessOrderPatch,
+    BusinessOrderResponse,
     DiscoverIdeasRequest,
     FinanceSimulateRequest,
     FinanceSimulateResponse,
+    GrowthAnalyticsResponse,
     GrowthEntryCreate,
     GrowthEntryResponse,
+    GrowthSummaryResponse,
     HealthResponse,
     LaunchPlanGenerateRequest,
     LaunchPlanResponse,
@@ -42,6 +56,7 @@ from backend.app.schemas.schemas import (
     MarketingStudioGenerateRequest,
     MarketingStudioResponse,
     MentorChatRequest,
+    MentorContextResponse,
     MentorMessageResponse,
     OpportunityCompareRequest,
     OpportunityCompareResponse,
@@ -70,6 +85,10 @@ from backend.app.services.ai_service import (
     generate_marketing_content,
     generate_mentor_reply,
     generate_simulation_advice,
+)
+from backend.app.services.mentor_service import (
+    build_suggested_questions,
+    generate_contextual_mentor_reply,
 )
 from backend.app.services.studio_ai_service import (
     generate_30day_roadmap,
@@ -658,7 +677,62 @@ def delete_campaign(campaign_id: int, db: Session = Depends(get_db)):
     return {"deleted": True, "id": campaign_id}
 
 
-# ---------- AI Mentor ----------
+# ---------- AI Mentor (Contextual, Multilingual & Privacy-Conscious) ----------
+def _build_mentor_context(db: Session) -> dict:
+    profile = _get_latest_profile(db)
+    latest_plan = db.query(LaunchPlan).order_by(LaunchPlan.id.desc()).first()
+    active_biz = (
+        (profile.active_business_title if profile and profile.active_business_title else None)
+        or (latest_plan.business_name if latest_plan else None)
+    )
+    if not active_biz:
+        saved_opp = (
+            db.query(OpportunityRecord)
+            .filter(OpportunityRecord.is_saved.is_(True))
+            .order_by(OpportunityRecord.id.desc())
+            .first()
+        )
+        if saved_opp:
+            active_biz = saved_opp.business_name
+    active_biz = active_biz or "Your Small Business"
+
+    roadmap_pct = 0
+    pending_mkt = 0
+    if latest_plan and latest_plan.plan_tasks:
+        total = len(latest_plan.plan_tasks)
+        done = sum(1 for t in latest_plan.plan_tasks if t.status == "done")
+        roadmap_pct = round((done / total) * 100) if total else 0
+        pending_mkt = sum(
+            1
+            for t in latest_plan.plan_tasks
+            if t.status != "done"
+            and any(k in (t.phase + " " + t.task_title).lower() for k in ["market", "outreach", "brand", "whatsapp", "campaign"])
+        )
+
+    orders = db.query(BusinessOrder).filter(BusinessOrder.order_status != "cancelled").all()
+    return {
+        "active_business": active_biz,
+        "skills": (profile.skills if profile else [])[:6],
+        "budget": float(profile.budget) if profile else None,
+        "roadmap_progress_pct": roadmap_pct,
+        "pending_marketing_tasks": pending_mkt,
+        "actual_orders_count": len(orders),
+        "actual_revenue": round(sum(o.total_amount for o in orders), 2),
+    }
+
+
+@router.get("/mentor/context", response_model=MentorContextResponse)
+def get_mentor_context(
+    language: str = Query(default="en"),
+    db: Session = Depends(get_db),
+):
+    ctx = _build_mentor_context(db)
+    return MentorContextResponse(
+        **ctx,
+        suggested_questions=build_suggested_questions(ctx, language),
+    )
+
+
 @router.get("/mentor/history", response_model=list[MentorMessageResponse])
 def get_mentor_history(db: Session = Depends(get_db)):
     profile = _get_latest_profile(db)
@@ -680,19 +754,12 @@ def mentor_chat(payload: MentorChatRequest, db: Session = Depends(get_db)):
     db.add(user_msg)
     db.commit()
 
-    profile_summary = ""
-    if profile:
-        profile_summary = (
-            f"Name: {profile.name}, Location: {profile.location}, "
-            f"Budget: ₹{profile.budget:,.0f}, Skills: {', '.join(profile.skills)}, "
-            f"Active business: {profile.active_business_title or 'exploring'}"
-        )
-
-    reply_text, source = generate_mentor_reply(
+    context = _build_mentor_context(db)
+    reply_text, source = generate_contextual_mentor_reply(
         user_message=payload.message,
         language=payload.language,
         topic=payload.topic,
-        profile_summary=profile_summary,
+        context=context,
     )
 
     ai_msg = MentorMessage(
@@ -717,7 +784,7 @@ def clear_mentor_history(db: Session = Depends(get_db)):
     return {"cleared": True}
 
 
-# ---------- Growth Tracker ----------
+# ---------- Growth Tracker (Orders, Expenses, Milestones & Analytics) ----------
 @router.get("/growth", response_model=list[GrowthEntryResponse])
 def get_growth(db: Session = Depends(get_db)):
     _ensure_seed_data(db)
@@ -731,6 +798,213 @@ def add_growth_entry(payload: GrowthEntryCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(entry)
     return entry
+
+
+@router.get("/growth/orders", response_model=list[BusinessOrderResponse])
+def list_orders(
+    status: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    q = db.query(BusinessOrder)
+    if status and status != "all":
+        q = q.filter(BusinessOrder.order_status == status)
+    return q.order_by(BusinessOrder.id.desc()).all()
+
+
+@router.post("/growth/orders", response_model=BusinessOrderResponse)
+def create_order(payload: BusinessOrderCreate, db: Session = Depends(get_db)):
+    profile = _get_latest_profile(db)
+    total = round(payload.quantity * payload.unit_price, 2)
+    order = BusinessOrder(
+        user_id=profile.id if profile else None,
+        customer_name=payload.customer_name.strip(),
+        customer_contact=payload.customer_contact.strip(),
+        product_name=payload.product_name.strip(),
+        quantity=payload.quantity,
+        unit_price=payload.unit_price,
+        total_amount=total,
+        order_status=payload.order_status,
+        payment_status=payload.payment_status,
+        notes=payload.notes.strip(),
+        order_date=payload.order_date or date.today().isoformat(),
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.patch("/growth/orders/{order_id}", response_model=BusinessOrderResponse)
+def update_order(
+    order_id: int,
+    payload: BusinessOrderPatch,
+    db: Session = Depends(get_db),
+):
+    order = db.query(BusinessOrder).filter(BusinessOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(order, field, value)
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@router.delete("/growth/orders/{order_id}")
+def delete_order(order_id: int, db: Session = Depends(get_db)):
+    order = db.query(BusinessOrder).filter(BusinessOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    db.delete(order)
+    db.commit()
+    return {"deleted": True, "id": order_id}
+
+
+@router.get("/growth/expenses", response_model=list[BusinessExpenseResponse])
+def list_expenses(db: Session = Depends(get_db)):
+    return db.query(BusinessExpense).order_by(BusinessExpense.id.desc()).all()
+
+
+@router.post("/growth/expenses", response_model=BusinessExpenseResponse)
+def create_expense(payload: BusinessExpenseCreate, db: Session = Depends(get_db)):
+    profile = _get_latest_profile(db)
+    expense = BusinessExpense(
+        user_id=profile.id if profile else None,
+        category=payload.category.strip(),
+        description=payload.description.strip(),
+        amount=payload.amount,
+        expense_date=payload.expense_date or date.today().isoformat(),
+        notes=payload.notes.strip(),
+    )
+    db.add(expense)
+    db.commit()
+    db.refresh(expense)
+    return expense
+
+
+@router.delete("/growth/expenses/{expense_id}")
+def delete_expense(expense_id: int, db: Session = Depends(get_db)):
+    exp = db.query(BusinessExpense).filter(BusinessExpense.id == expense_id).first()
+    if not exp:
+        raise HTTPException(status_code=404, detail="Expense not found")
+    db.delete(exp)
+    db.commit()
+    return {"deleted": True, "id": expense_id}
+
+
+@router.get("/growth/milestones", response_model=list[BusinessMilestoneResponse])
+def list_milestones(db: Session = Depends(get_db)):
+    return db.query(BusinessMilestone).order_by(BusinessMilestone.id.desc()).all()
+
+
+@router.post("/growth/milestones", response_model=BusinessMilestoneResponse)
+def create_milestone(payload: BusinessMilestoneCreate, db: Session = Depends(get_db)):
+    profile = _get_latest_profile(db)
+    ms = BusinessMilestone(
+        user_id=profile.id if profile else None,
+        title=payload.title.strip(),
+        category=payload.category.strip(),
+        milestone_date=payload.milestone_date or date.today().isoformat(),
+        notes=payload.notes.strip(),
+    )
+    db.add(ms)
+    db.commit()
+    db.refresh(ms)
+    return ms
+
+
+@router.get("/growth/summary", response_model=GrowthSummaryResponse)
+def get_growth_summary(db: Session = Depends(get_db)):
+    orders = db.query(BusinessOrder).all()
+    active_orders = [o for o in orders if o.order_status != "cancelled"]
+    expenses = db.query(BusinessExpense).all()
+    milestones_count = db.query(BusinessMilestone).count()
+
+    total_rev = round(sum(o.total_amount for o in active_orders), 2)
+    collected_rev = round(sum(o.total_amount for o in active_orders if o.payment_status == "paid"), 2)
+    total_exp = round(sum(e.amount for e in expenses), 2)
+    net_profit = round(total_rev - total_exp, 2)
+    order_count = len(active_orders)
+    delivered = sum(1 for o in active_orders if o.order_status == "delivered")
+    pending = sum(1 for o in active_orders if o.order_status in ("pending", "in_progress"))
+    paid = sum(1 for o in active_orders if o.payment_status == "paid")
+    aov = round(total_rev / order_count, 2) if order_count else 0.0
+
+    return GrowthSummaryResponse(
+        total_revenue=total_rev,
+        collected_revenue=collected_rev,
+        total_expenses=total_exp,
+        estimated_net_profit=net_profit,
+        order_count=order_count,
+        delivered_orders=delivered,
+        pending_orders=pending,
+        paid_orders=paid,
+        average_order_value=aov,
+        milestones_count=milestones_count,
+        data_classification="actual-recorded",
+        data_note="Computed strictly from user-recorded orders and expenses (separate from simulated estimates).",
+    )
+
+
+@router.get("/growth/analytics", response_model=GrowthAnalyticsResponse)
+def get_growth_analytics(db: Session = Depends(get_db)):
+    orders = db.query(BusinessOrder).filter(BusinessOrder.order_status != "cancelled").all()
+    expenses = db.query(BusinessExpense).all()
+
+    monthly: dict[str, dict[str, float]] = defaultdict(lambda: {"revenue": 0.0, "expenses": 0.0, "orders": 0})
+    product_map: dict[str, dict[str, float]] = defaultdict(lambda: {"revenue": 0.0, "units": 0})
+    exp_cat_map: dict[str, float] = defaultdict(float)
+    status_map: dict[str, int] = defaultdict(int)
+
+    for o in orders:
+        ym = (o.order_date or "2026-12")[:7]
+        monthly[ym]["revenue"] += o.total_amount
+        monthly[ym]["orders"] += 1
+        product_map[o.product_name]["revenue"] += o.total_amount
+        product_map[o.product_name]["units"] += o.quantity
+        status_map[o.order_status] += 1
+
+    for e in expenses:
+        ym = (e.expense_date or "2026-12")[:7]
+        monthly[ym]["expenses"] += e.amount
+        exp_cat_map[e.category] += e.amount
+
+    monthly_series = [
+        {
+            "period": k,
+            "revenue": round(v["revenue"], 2),
+            "expenses": round(v["expenses"], 2),
+            "profit": round(v["revenue"] - v["expenses"], 2),
+            "orders": int(v["orders"]),
+        }
+        for k, v in sorted(monthly.items())
+    ]
+
+    product_sales = sorted(
+        [{"product": k, "revenue": round(v["revenue"], 2), "units": int(v["units"])} for k, v in product_map.items()],
+        key=lambda x: x["revenue"],
+        reverse=True,
+    )[:8]
+
+    expense_breakdown = sorted(
+        [{"category": k, "amount": round(v, 2)} for k, v in exp_cat_map.items()],
+        key=lambda x: x["amount"],
+        reverse=True,
+    )
+
+    order_status_breakdown = [{"status": k, "count": v} for k, v in status_map.items()]
+
+    return GrowthAnalyticsResponse(
+        monthly_performance=monthly_series,
+        product_sales=product_sales,
+        expense_breakdown=expense_breakdown,
+        order_status_breakdown=order_status_breakdown,
+        simulated_reference_note=(
+            "Charts show actual user-recorded orders and expenses only. "
+            "For hypothetical projections, visit Business Simulator."
+        ),
+        data_classification="actual-recorded",
+    )
 
 
 # ---------- Government Schemes ----------
