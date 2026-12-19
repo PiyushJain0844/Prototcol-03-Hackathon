@@ -239,3 +239,141 @@ class HealthResponse(BaseModel):
     database: str
     ai_mode: str
     gemini_model: str
+
+
+# ---------- Skill-to-Business Opportunity Discovery Engine ----------
+ExperienceLevel = Literal["beginner", "intermediate", "experienced"]
+BusinessPreference = Literal["home-based", "physical", "hybrid", "online"]
+
+
+class OpportunityProfileInput(BaseModel):
+    skills: list[str] = Field(default_factory=list)
+    experience_level: ExperienceLevel = "beginner"
+    interests: list[str] = Field(default_factory=list)
+    budget: float = Field(default=20000, ge=0, le=50000000)
+    location: str = Field(default="Pune, Maharashtra", min_length=0, max_length=160)
+    preferred_language: LanguageCode = "en"
+    working_hours: str = Field(default="15–25 hrs/week", max_length=60)
+    business_preference: BusinessPreference = "home-based"
+
+
+class CompatibilityDetail(BaseModel):
+    score: int = Field(..., ge=0, le=100)
+    label: str
+    explanation: str
+
+
+class FeasibilityFactor(BaseModel):
+    factor: str
+    score: int = Field(..., ge=0, le=100)
+    weight_pct: int
+    note: str
+
+
+class FeasibilityAssessment(BaseModel):
+    overall_score: int = Field(..., ge=0, le=100)
+    rating: str
+    breakdown: list[FeasibilityFactor]
+    disclaimer: str
+
+
+class SkillClusterInsight(BaseModel):
+    cluster_name: str
+    matched_skills: list[str]
+    related_opportunities: list[str]
+    synergy_explanation: str
+
+
+class SkillAnalysisSummary(BaseModel):
+    normalized_skills: list[str]
+    experience_level: str
+    budget_tier: str
+    business_preference: str
+    working_hours: str
+    location: str
+    detected_clusters: list[SkillClusterInsight]
+    warnings: list[str] = Field(default_factory=list)
+
+
+class OpportunityItemResponse(BaseModel):
+    id: int
+    batch_id: str
+    business_name: str
+    business_description: str
+    target_customers: str
+    required_skills: list[str]
+    min_investment: float
+    max_investment: float
+    investment_label: str
+    equipment_requirements: list[str]
+    raw_material_requirements: list[str]
+    suggested_starting_prices: list[str]
+    potential_customer_acquisition_channels: list[str]
+    main_challenges: list[str]
+    advantages: list[str]
+    difficulty_level: str
+    budget_compatibility: CompatibilityDetail
+    skill_compatibility: CompatibilityDetail
+    feasibility: FeasibilityAssessment
+    why_this_suits_you: str
+    skill_cluster: str
+    matched_skills: list[str]
+    related_synergies: list[str]
+    estimated_monthly_profit: float
+    language: str
+    generation_mode: Literal["live-ai", "demo-fallback"]
+    is_demo: bool
+    data_source_note: str
+    is_saved: bool
+    input_snapshot: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OpportunityGenerateResponse(BaseModel):
+    batch_id: str
+    generation_mode: Literal["live-ai", "demo-fallback"]
+    is_demo: bool
+    data_source_note: str
+    disclaimer: str
+    profile_analysis: SkillAnalysisSummary
+    opportunities: list[OpportunityItemResponse]
+
+
+class OpportunityCompareRequest(BaseModel):
+    opportunity_ids: list[int] = Field(..., min_length=2, max_length=4)
+    language: LanguageCode = "en"
+
+
+class OpportunityComparisonRow(BaseModel):
+    id: int
+    business_name: str
+    skill_cluster: str
+    investment_label: str
+    min_investment: float
+    max_investment: float
+    required_skills: list[str]
+    difficulty_level: str
+    suggested_starting_prices: list[str]
+    equipment_requirements: list[str]
+    raw_material_requirements: list[str]
+    advantages: list[str]
+    main_challenges: list[str]
+    feasibility_score: int
+    feasibility_rating: str
+    budget_compatibility_score: int
+    skill_compatibility_score: int
+    why_this_suits_you: str
+
+
+class OpportunityCompareResponse(BaseModel):
+    opportunities: list[OpportunityComparisonRow]
+    highlights: dict[str, Any]
+    summary_note: str
+    disclaimer: str
+
+
+class OpportunitySaveUpdate(BaseModel):
+    is_saved: bool
+

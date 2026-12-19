@@ -166,3 +166,45 @@ class GrowthEntry(Base):
     customers = Column(Integer, default=0)
     notes = Column(String(240), default="")
     created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class OpportunityRecord(Base):
+    __tablename__ = "opportunities"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    batch_id = Column(String(64), index=True, nullable=False)
+
+    # Core 14 opportunity attributes
+    business_name = Column(String(200), nullable=False)
+    business_description = Column(Text, nullable=False)
+    target_customers = Column(String(320), nullable=False)
+    required_skills = Column(JSON, default=list, nullable=False)
+    min_investment = Column(Float, nullable=False)
+    max_investment = Column(Float, nullable=False)
+    investment_label = Column(String(120), nullable=False)
+    equipment_requirements = Column(JSON, default=list, nullable=False)
+    raw_material_requirements = Column(JSON, default=list, nullable=False)
+    suggested_starting_prices = Column(JSON, default=list, nullable=False)
+    potential_customer_acquisition_channels = Column(JSON, default=list, nullable=False)
+    main_challenges = Column(JSON, default=list, nullable=False)
+    advantages = Column(JSON, default=list, nullable=False)
+    difficulty_level = Column(String(40), nullable=False)
+    budget_compatibility = Column(JSON, default=dict, nullable=False)
+    skill_compatibility = Column(JSON, default=dict, nullable=False)
+
+    # Intelligence, feasibility & transparency metadata
+    feasibility = Column(JSON, default=dict, nullable=False)
+    why_this_suits_you = Column(Text, nullable=False)
+    skill_cluster = Column(String(120), default="General Micro-Enterprise")
+    matched_skills = Column(JSON, default=list, nullable=False)
+    related_synergies = Column(JSON, default=list, nullable=False)
+    estimated_monthly_profit = Column(Float, default=0.0)
+    language = Column(String(10), default="en")
+    generation_mode = Column(String(30), default="demo-fallback")  # live-ai | demo-fallback
+    is_demo = Column(Boolean, default=True, nullable=False)
+    data_source_note = Column(String(260), nullable=False)
+    is_saved = Column(Boolean, default=False, nullable=False)
+    input_snapshot = Column(JSON, default=dict, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+

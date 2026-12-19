@@ -2,12 +2,17 @@ import axios from 'axios';
 import type {
   BrandAsset,
   BusinessIdea,
+  BusinessPreference,
   DashboardData,
+  ExperienceLevel,
   GrowthEntry,
   HealthStatus,
   LanguageCode,
   MarketingCampaign,
   MentorMessage,
+  OpportunityCompareResponse,
+  OpportunityGenerateResponse,
+  OpportunityItem,
   RoadmapTask,
   SchemeItem,
   SimulationRecord,
@@ -196,6 +201,57 @@ export const api = {
     q?: string;
   }): Promise<SchemeItem[]> => {
     const { data } = await apiClient.get<SchemeItem[]>('/schemes', { params });
+    return data;
+  },
+
+  generateOpportunities: async (payload: {
+    skills: string[];
+    experience_level: ExperienceLevel;
+    interests: string[];
+    budget: number;
+    location: string;
+    preferred_language: LanguageCode;
+    working_hours: string;
+    business_preference: BusinessPreference;
+  }): Promise<OpportunityGenerateResponse> => {
+    const { data } = await apiClient.post<OpportunityGenerateResponse>(
+      '/opportunities/generate',
+      payload
+    );
+    return data;
+  },
+
+  listOpportunities: async (savedOnly = false): Promise<OpportunityItem[]> => {
+    const { data } = await apiClient.get<OpportunityItem[]>('/opportunities', {
+      params: savedOnly ? { saved_only: true } : undefined,
+    });
+    return data;
+  },
+
+  getOpportunity: async (id: number): Promise<OpportunityItem> => {
+    const { data } = await apiClient.get<OpportunityItem>(`/opportunities/${id}`);
+    return data;
+  },
+
+  toggleSaveOpportunity: async (id: number, is_saved: boolean): Promise<OpportunityItem> => {
+    const { data } = await apiClient.patch<OpportunityItem>(`/opportunities/${id}/save`, {
+      is_saved,
+    });
+    return data;
+  },
+
+  deleteOpportunity: async (id: number): Promise<void> => {
+    await apiClient.delete(`/opportunities/${id}`);
+  },
+
+  compareOpportunities: async (
+    opportunity_ids: number[],
+    language: LanguageCode
+  ): Promise<OpportunityCompareResponse> => {
+    const { data } = await apiClient.post<OpportunityCompareResponse>(
+      '/opportunities/compare',
+      { opportunity_ids, language }
+    );
     return data;
   },
 };

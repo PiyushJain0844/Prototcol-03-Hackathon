@@ -1,3 +1,4 @@
+from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,7 @@ from backend.app.models.entities import (
     GrowthEntry,
     MarketingCampaign,
     MentorMessage,
+    OpportunityRecord,
     RoadmapTask,
     SimulationRecord,
     UserProfile,
@@ -25,6 +27,13 @@ from backend.app.schemas.schemas import (
     MarketingGenerateRequest,
     MentorChatRequest,
     MentorMessageResponse,
+    OpportunityCompareRequest,
+    OpportunityCompareResponse,
+    OpportunityComparisonRow,
+    OpportunityGenerateResponse,
+    OpportunityItemResponse,
+    OpportunityProfileInput,
+    OpportunitySaveUpdate,
     RoadmapTaskCreate,
     RoadmapTaskResponse,
     RoadmapTaskUpdate,
@@ -41,6 +50,8 @@ from backend.app.services.ai_service import (
     generate_mentor_reply,
     generate_simulation_advice,
 )
+from backend.app.services.opportunity_ai_service import generate_opportunities
+from backend.app.services.skill_intelligence import INDICATIVE_DISCLAIMER
 from backend.app.services.data_seed import (
     DEFAULT_GROWTH_ENTRIES,
     DEFAULT_ROADMAP_TASKS,
@@ -533,3 +544,156 @@ def list_schemes(
             or needle in s["category"].lower()
         ]
     return results
+
+
+# ---------- AI Skill-to-Business Opportunity Discovery Engine ----------
+@router.post("/opportunities/generate", response_model=OpportunityGenerateResponse)
+def generate_business_opportunities(
+    payload: OpportunityProfileInput,
+    db: Session = Depends(get_db),
+):
+    profile = _get_latest_profile(db)
+    batch_id = f"opp-{uuid4().hex[:12]}"
+
+    result = generate_opportunities(
+        skills=payload.skills,
+        experience_level=payload.experience_level,
+        interests=payload.interests,
+        budget=payload.budget,
+        location=payload.location,
+        preferred_language=payload.preferred_language,
+        working_hours=payload.working_hours,
+        business_preference=payload.business_preference,
+    )
+
+    records: list[OpportunityRecord] = []
+    for item in result["opportunities"]:
+        rec = OpportunityRecord(
+            user_id=profile.id if profile else None,
+            batch_id=batch_id,
+            **item,
+        )
+        db.add(rec)
+        records.append(rec)
+
+    db.commit()
+    for rec in records:
+        db.refresh(rec)
+
+    return OpportunityGenerateResponse(
+        batch_id=batch_id,
+        generation_mode=result["generation_mode"],
+        is_demo=result["is_demo"],
+        data_source_note=result["data_source_note"],
+        disclaimer=result["disclaimer"],
+        profile_analysis=result["profile_analysis"],
+        opportunities=[OpportunityItemResponse.model_validate(r) for r in records],
+    )
+
+
+@router.get("/opportunities", response_model=list[OpportunityItemResponse])
+def list_opportunities(
+    saved_only: bool = Query(default=False),
+    db: Session = Depends(get_db),
+):
+    query = db.query(OpportunityRecord)
+    if saved_only:
+        query = query.filter(OpportunityRecord.is_saved.is_(True))
+    return query.order_by(OpportunityRecord.id.desc()).limit(40).all()
+
+
+@router.get("/opportunities/{opportunity_id}", response_model=OpportunityItemResponse)
+def get_opportunity_detail(opportunity_id: int, db: Session = Depends(get_db)):
+    rec = db.query(OpportunityRecord).filter(OpportunityRecord.id == opportunity_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    return rec
+
+
+@router.patch("/opportunities/{opportunity_id}/save", response_model=OpportunityItemResponse)
+def toggle_save_opportunity(
+    opportunity_id: int,
+    payload: OpportunitySaveUpdate,
+    db: Session = Depends(get_db),
+):
+    rec = db.query(OpportunityRecord).filter(OpportunityRecord.id == opportunity_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    rec.is_saved = payload.is_saved
+    db.commit()
+    db.refresh(rec)
+    return rec
+
+
+@router.delete("/opportunities/{opportunity_id}")
+def delete_opportunity(opportunity_id: int, db: Session = Depends(get_db)):
+    rec = db.query(OpportunityRecord).filter(OpportunityRecord.id == opportunity_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+    db.delete(rec)
+    db.commit()
+    return {"deleted": True, "id": opportunity_id}
+
+
+@router.post("/opportunities/compare", response_model=OpportunityCompareResponse)
+def compare_opportunities(
+    payload: OpportunityCompareRequest,
+    db: Session = Depends(get_db),
+):
+    unique_ids = list(dict.fromkeys(payload.opportunity_ids))
+    if len(unique_ids) < 2:
+        raise HTTPException(status_code=400, detail="Select at least 2 distinct opportunities to compare.")
+
+    records = (
+        db.query(OpportunityRecord)
+        .filter(OpportunityRecord.id.in_(unique_ids))
+        .all()
+    )
+    if len(records) < 2:
+        raise HTTPException(status_code=404, detail="At least 2 requested opportunities were not found.")
+
+    by_id = {r.id: r for r in records}
+    ordered = [by_id[oid] for oid in unique_ids if oid in by_id]
+
+    rows = [
+        OpportunityComparisonRow(
+            id=r.id,
+            business_name=r.business_name,
+            skill_cluster=r.skill_cluster,
+            investment_label=r.investment_label,
+            min_investment=r.min_investment,
+            max_investment=r.max_investment,
+            required_skills=r.required_skills,
+            difficulty_level=r.difficulty_level,
+            suggested_starting_prices=r.suggested_starting_prices,
+            equipment_requirements=r.equipment_requirements,
+            raw_material_requirements=r.raw_material_requirements,
+            advantages=r.advantages,
+            main_challenges=r.main_challenges,
+            feasibility_score=int(r.feasibility.get("overall_score", 0)),
+            feasibility_rating=str(r.feasibility.get("rating", "Moderate Feasibility")),
+            budget_compatibility_score=int(r.budget_compatibility.get("score", 0)),
+            skill_compatibility_score=int(r.skill_compatibility.get("score", 0)),
+            why_this_suits_you=r.why_this_suits_you,
+        )
+        for r in ordered
+    ]
+
+    lowest_inv = min(rows, key=lambda x: x.min_investment)
+    highest_feasibility = max(rows, key=lambda x: x.feasibility_score)
+    best_skill_fit = max(rows, key=lambda x: x.skill_compatibility_score)
+
+    return OpportunityCompareResponse(
+        opportunities=rows,
+        highlights={
+            "lowest_investment": lowest_inv.business_name,
+            "highest_feasibility": highest_feasibility.business_name,
+            "strongest_skill_fit": best_skill_fit.business_name,
+        },
+        summary_note=(
+            f"Lowest starter investment: {lowest_inv.business_name} ({lowest_inv.investment_label}). "
+            f"Highest indicative feasibility: {highest_feasibility.business_name} ({highest_feasibility.feasibility_score}/100). "
+            f"Strongest skill match: {best_skill_fit.business_name} ({best_skill_fit.skill_compatibility_score}/100)."
+        ),
+        disclaimer=INDICATIVE_DISCLAIMER,
+    )

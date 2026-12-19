@@ -169,3 +169,120 @@ export interface HealthStatus {
   ai_mode: string;
   gemini_model: string;
 }
+
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'experienced';
+export type BusinessPreference = 'home-based' | 'physical' | 'hybrid' | 'online';
+
+export interface CompatibilityDetail {
+  score: number;
+  label: string;
+  explanation: string;
+}
+
+export interface FeasibilityFactor {
+  factor: string;
+  score: number;
+  weight_pct: number;
+  note: string;
+}
+
+export interface FeasibilityAssessment {
+  overall_score: number;
+  rating: string;
+  breakdown: FeasibilityFactor[];
+  disclaimer: string;
+}
+
+export interface SkillClusterInsight {
+  cluster_name: string;
+  matched_skills: string[];
+  related_opportunities: string[];
+  synergy_explanation: string;
+}
+
+export interface SkillAnalysisSummary {
+  normalized_skills: string[];
+  experience_level: string;
+  budget_tier: string;
+  business_preference: string;
+  working_hours: string;
+  location: string;
+  detected_clusters: SkillClusterInsight[];
+  warnings: string[];
+}
+
+export interface OpportunityItem {
+  id: number;
+  batch_id: string;
+  business_name: string;
+  business_description: string;
+  target_customers: string;
+  required_skills: string[];
+  min_investment: number;
+  max_investment: number;
+  investment_label: string;
+  equipment_requirements: string[];
+  raw_material_requirements: string[];
+  suggested_starting_prices: string[];
+  potential_customer_acquisition_channels: string[];
+  main_challenges: string[];
+  advantages: string[];
+  difficulty_level: string;
+  budget_compatibility: CompatibilityDetail;
+  skill_compatibility: CompatibilityDetail;
+  feasibility: FeasibilityAssessment;
+  why_this_suits_you: string;
+  skill_cluster: string;
+  matched_skills: string[];
+  related_synergies: string[];
+  estimated_monthly_profit: number;
+  language: string;
+  generation_mode: 'live-ai' | 'demo-fallback';
+  is_demo: boolean;
+  data_source_note: string;
+  is_saved: boolean;
+  input_snapshot: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface OpportunityGenerateResponse {
+  batch_id: string;
+  generation_mode: 'live-ai' | 'demo-fallback';
+  is_demo: boolean;
+  data_source_note: string;
+  disclaimer: string;
+  profile_analysis: SkillAnalysisSummary;
+  opportunities: OpportunityItem[];
+}
+
+export interface OpportunityComparisonRow {
+  id: number;
+  business_name: string;
+  skill_cluster: string;
+  investment_label: string;
+  min_investment: number;
+  max_investment: number;
+  required_skills: string[];
+  difficulty_level: string;
+  suggested_starting_prices: string[];
+  equipment_requirements: string[];
+  raw_material_requirements: string[];
+  advantages: string[];
+  main_challenges: string[];
+  feasibility_score: number;
+  feasibility_rating: string;
+  budget_compatibility_score: number;
+  skill_compatibility_score: number;
+  why_this_suits_you: string;
+}
+
+export interface OpportunityCompareResponse {
+  opportunities: OpportunityComparisonRow[];
+  highlights: {
+    lowest_investment: string;
+    highest_feasibility: string;
+    strongest_skill_fit: string;
+  };
+  summary_note: string;
+  disclaimer: string;
+}
