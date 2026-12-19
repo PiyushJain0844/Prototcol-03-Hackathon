@@ -76,14 +76,30 @@ export interface RoadmapTask {
 
 export interface BrandAsset {
   id: number;
+  business_category?: string;
   business_concept: string;
+  business_description?: string;
+  brand_personality?: string;
   tone: string;
   language: string;
   names: { name: string; meaning: string; vibe: string }[];
   taglines: string[];
+  brand_descriptions?: string[];
   mission: string;
   color_palette: { name: string; hex: string; usage: string }[];
+  logo_concepts?: {
+    title: string;
+    symbol_motif: string;
+    layout: string;
+    typography: string;
+    color_usage: string;
+    description: string;
+  }[];
+  brand_introduction?: string;
   packaging_ideas: string[];
+  generation_mode?: string;
+  is_demo?: boolean;
+  data_source_note?: string;
   created_at: string;
 }
 
@@ -93,6 +109,10 @@ export interface MarketingCampaign {
   product_service: string;
   audience: string;
   channel: string;
+  content_type?: string;
+  platform?: string;
+  tone?: string;
+  content_length?: string;
   goal: string;
   language: string;
   headline: string;
@@ -100,6 +120,40 @@ export interface MarketingCampaign {
   hashtags: string[];
   cta: string;
   poster_copy: string;
+  generation_mode?: string;
+  is_demo?: boolean;
+  data_source_note?: string;
+  created_at: string;
+}
+
+export interface LaunchTask {
+  id: number;
+  plan_id: number;
+  phase: string;
+  phase_index: number;
+  task_title: string;
+  description: string;
+  deadline: string;
+  priority: 'low' | 'medium' | 'high';
+  status: 'todo' | 'in_progress' | 'done';
+  practical_instructions: string;
+  sort_order: number;
+}
+
+export interface LaunchPlan {
+  id: number;
+  business_name: string;
+  business_category: string;
+  target_audience: string;
+  language: string;
+  generation_mode: string;
+  is_demo: boolean;
+  data_source_note: string;
+  total_tasks: number;
+  completed_tasks: number;
+  pending_tasks: number;
+  completion_pct: number;
+  tasks: LaunchTask[];
   created_at: string;
 }
 

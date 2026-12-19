@@ -550,3 +550,143 @@ class SavedFinancialScenarioResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+# ---------- Interconnected 30-Day Roadmap, Brand Studio & Marketing Studio ----------
+class LaunchPlanGenerateRequest(BaseModel):
+    business_name: str = Field(..., min_length=2, max_length=200)
+    business_category: str = Field(default="Small Business", max_length=100)
+    business_description: str = Field(default="", max_length=600)
+    target_audience: str = Field(default="Local families & working professionals", max_length=260)
+    budget: float = Field(default=25000, ge=0)
+    language: LanguageCode = "en"
+
+
+class LaunchTaskResponse(BaseModel):
+    id: int
+    plan_id: int
+    phase: str
+    phase_index: int
+    task_title: str
+    description: str
+    deadline: str
+    priority: str
+    status: str
+    practical_instructions: str
+    sort_order: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LaunchTaskPatchRequest(BaseModel):
+    status: Optional[Literal["todo", "in_progress", "done"]] = None
+    priority: Optional[Literal["low", "medium", "high"]] = None
+    task_title: Optional[str] = None
+    description: Optional[str] = None
+    practical_instructions: Optional[str] = None
+
+
+class LaunchPlanResponse(BaseModel):
+    id: int
+    business_name: str
+    business_category: str
+    target_audience: str
+    language: str
+    generation_mode: str
+    is_demo: bool
+    data_source_note: str
+    total_tasks: int
+    completed_tasks: int
+    pending_tasks: int
+    completion_pct: int
+    tasks: list[LaunchTaskResponse]
+    created_at: datetime
+
+
+class BrandStudioGenerateRequest(BaseModel):
+    business_category: str = Field(default="Fashion & Tailoring", max_length=120)
+    business_description: str = Field(default="", max_length=600)
+    business_concept: str = Field(default="", max_length=200)
+    target_audience: str = Field(default="Local families and working professionals", max_length=240)
+    brand_personality: str = Field(default="Warm & Trustworthy", max_length=120)
+    tone: str = Field(default="", max_length=120)
+    preferred_language: Optional[LanguageCode] = None
+    language: LanguageCode = "en"
+
+
+class LogoConcept(BaseModel):
+    title: str
+    symbol_motif: str
+    layout: str
+    typography: str
+    color_usage: str
+    description: str
+
+
+class BrandStudioResponse(BaseModel):
+    id: int
+    business_category: str
+    business_concept: str
+    business_description: str
+    brand_personality: str
+    tone: str
+    language: str
+    names: list[dict[str, Any]]
+    taglines: list[str]
+    brand_descriptions: list[str]
+    mission: str
+    color_palette: list[dict[str, Any]]
+    logo_concepts: list[LogoConcept]
+    brand_introduction: str
+    packaging_ideas: list[str]
+    generation_mode: str
+    is_demo: bool
+    data_source_note: str
+    created_at: datetime
+
+
+class MarketingStudioGenerateRequest(BaseModel):
+    brand_name: str = Field(..., min_length=2, max_length=180)
+    business_category: str = Field(default="Small Business", max_length=120)
+    product_service: str = Field(..., min_length=2, max_length=260)
+    audience: str = Field(default="Neighborhood families & working women", max_length=240)
+    content_type: str = Field(default="WhatsApp promotional message", max_length=100)
+    platform: str = Field(default="WhatsApp", max_length=60)
+    channel: str = Field(default="", max_length=80)
+    tone: Literal["Friendly", "Professional", "Promotional"] = "Friendly"
+    content_length: Literal["Short", "Medium", "Detailed"] = "Medium"
+    goal: str = Field(default="Drive first 25 orders", max_length=160)
+    language: LanguageCode = "en"
+
+
+class MarketingCampaignPatchRequest(BaseModel):
+    headline: Optional[str] = None
+    caption: Optional[str] = None
+    cta: Optional[str] = None
+    poster_copy: Optional[str] = None
+    hashtags: Optional[list[str]] = None
+
+
+class MarketingStudioResponse(BaseModel):
+    id: int
+    brand_name: str
+    product_service: str
+    audience: str
+    channel: str
+    goal: str
+    language: str
+    headline: str
+    caption: str
+    hashtags: list[str]
+    cta: str
+    poster_copy: str
+    content_type: str = "WhatsApp promotional message"
+    platform: str = "WhatsApp"
+    tone: str = "Friendly"
+    content_length: str = "Medium"
+    generation_mode: str = "demo-fallback"
+    is_demo: bool = True
+    data_source_note: str = ""
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+

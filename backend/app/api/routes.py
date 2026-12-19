@@ -9,6 +9,8 @@ from backend.app.models.entities import (
     BusinessIdea,
     FinancialScenario,
     GrowthEntry,
+    LaunchPlan,
+    LaunchTask,
     MarketingCampaign,
     MentorMessage,
     OpportunityRecord,
@@ -19,6 +21,8 @@ from backend.app.models.entities import (
 from backend.app.schemas.schemas import (
     BrandAssetResponse,
     BrandGenerateRequest,
+    BrandStudioGenerateRequest,
+    BrandStudioResponse,
     BreakEvenRequest,
     BreakEvenResponse,
     BusinessIdeaResponse,
@@ -28,8 +32,15 @@ from backend.app.schemas.schemas import (
     GrowthEntryCreate,
     GrowthEntryResponse,
     HealthResponse,
+    LaunchPlanGenerateRequest,
+    LaunchPlanResponse,
+    LaunchTaskPatchRequest,
+    LaunchTaskResponse,
+    MarketingCampaignPatchRequest,
     MarketingCampaignResponse,
     MarketingGenerateRequest,
+    MarketingStudioGenerateRequest,
+    MarketingStudioResponse,
     MentorChatRequest,
     MentorMessageResponse,
     OpportunityCompareRequest,
@@ -59,6 +70,11 @@ from backend.app.services.ai_service import (
     generate_marketing_content,
     generate_mentor_reply,
     generate_simulation_advice,
+)
+from backend.app.services.studio_ai_service import (
+    generate_30day_roadmap,
+    generate_brand_studio_kit,
+    generate_marketing_studio_copy,
 )
 from backend.app.services.finance_engine import (
     calculate_break_even,
@@ -356,7 +372,105 @@ def evaluate_simulation(payload: SimulationRequest, db: Session = Depends(get_db
     return record
 
 
-# ---------- Roadmap ----------
+# ---------- Roadmap (30-Day Personalized Launch Plan + Legacy Checklist) ----------
+def _serialize_launch_plan(plan: LaunchPlan) -> LaunchPlanResponse:
+    ordered = sorted(plan.plan_tasks, key=lambda t: (t.phase_index, t.sort_order, t.id))
+    total = len(ordered)
+    done = sum(1 for t in ordered if t.status == "done")
+    pending = total - done
+    pct = round((done / total) * 100) if total else 0
+    return LaunchPlanResponse(
+        id=plan.id,
+        business_name=plan.business_name,
+        business_category=plan.business_category,
+        target_audience=plan.target_audience,
+        language=plan.language,
+        generation_mode=plan.generation_mode or "demo-fallback",
+        is_demo=bool(plan.is_demo),
+        data_source_note=plan.data_source_note or "",
+        total_tasks=total,
+        completed_tasks=done,
+        pending_tasks=pending,
+        completion_pct=pct,
+        tasks=[LaunchTaskResponse.model_validate(t) for t in ordered],
+        created_at=plan.created_at,
+    )
+
+
+@router.post("/roadmap/generate", response_model=LaunchPlanResponse)
+def generate_roadmap_plan(payload: LaunchPlanGenerateRequest, db: Session = Depends(get_db)):
+    profile = _get_latest_profile(db)
+    generated = generate_30day_roadmap(
+        business_name=payload.business_name,
+        business_category=payload.business_category,
+        business_description=payload.business_description,
+        target_audience=payload.target_audience,
+        budget=payload.budget,
+        language=payload.language,
+    )
+    plan = LaunchPlan(
+        user_id=profile.id if profile else None,
+        business_name=payload.business_name,
+        business_category=payload.business_category,
+        target_audience=payload.target_audience,
+        language=payload.language,
+        generation_mode=generated["generation_mode"],
+        is_demo=generated["is_demo"],
+        data_source_note=generated["data_source_note"],
+    )
+    db.add(plan)
+    db.flush()
+
+    for idx, t in enumerate(generated["tasks"]):
+        db.add(
+            LaunchTask(
+                plan_id=plan.id,
+                phase=t["phase"],
+                phase_index=int(t.get("phase_index", 1)),
+                task_title=t["task_title"],
+                description=t["description"],
+                deadline=t["deadline"],
+                priority=str(t.get("priority", "medium")).lower(),
+                status="todo",
+                practical_instructions=t.get("practical_instructions", ""),
+                sort_order=idx,
+            )
+        )
+    db.commit()
+    db.refresh(plan)
+    return _serialize_launch_plan(plan)
+
+
+@router.get("/roadmap/plans", response_model=list[LaunchPlanResponse])
+def list_launch_plans(db: Session = Depends(get_db)):
+    plans = db.query(LaunchPlan).order_by(LaunchPlan.id.desc()).limit(15).all()
+    return [_serialize_launch_plan(p) for p in plans]
+
+
+@router.patch("/roadmap/tasks/{task_id}", response_model=LaunchTaskResponse)
+def patch_launch_task(
+    task_id: int,
+    payload: LaunchTaskPatchRequest,
+    db: Session = Depends(get_db),
+):
+    task = db.query(LaunchTask).filter(LaunchTask.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Launch task not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(task, field, value)
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@router.get("/roadmap/{plan_id}", response_model=LaunchPlanResponse)
+def get_launch_plan(plan_id: int, db: Session = Depends(get_db)):
+    plan = db.query(LaunchPlan).filter(LaunchPlan.id == plan_id).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Launch plan not found")
+    return _serialize_launch_plan(plan)
+
+
 @router.get("/roadmap", response_model=list[RoadmapTaskResponse])
 def get_roadmap(db: Session = Depends(get_db)):
     profile = _get_latest_profile(db)
@@ -398,48 +512,97 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
 
 
 # ---------- Brand Studio ----------
-@router.get("/brand", response_model=list[BrandAssetResponse])
+def _serialize_brand(asset: BrandAsset) -> BrandStudioResponse:
+    return BrandStudioResponse(
+        id=asset.id,
+        business_category=asset.business_category or "Small Business",
+        business_concept=asset.business_concept,
+        business_description=asset.business_description or asset.mission,
+        brand_personality=asset.tone,
+        tone=asset.tone,
+        language=asset.language or "en",
+        names=asset.names or [],
+        taglines=asset.taglines or [],
+        brand_descriptions=asset.brand_descriptions or [asset.mission],
+        mission=asset.mission,
+        color_palette=asset.color_palette or [],
+        logo_concepts=asset.logo_concepts or [],
+        brand_introduction=asset.brand_introduction or asset.mission,
+        packaging_ideas=asset.packaging_ideas or [],
+        generation_mode=asset.generation_mode or "demo-fallback",
+        is_demo=bool(asset.is_demo) if asset.is_demo is not None else True,
+        data_source_note=asset.data_source_note or "Demo Mode (Curated Brand Kit)",
+        created_at=asset.created_at,
+    )
+
+
+@router.get("/brand", response_model=list[BrandStudioResponse])
 def list_brands(db: Session = Depends(get_db)):
-    return db.query(BrandAsset).order_by(BrandAsset.id.desc()).limit(10).all()
+    rows = db.query(BrandAsset).order_by(BrandAsset.id.desc()).limit(12).all()
+    return [_serialize_brand(r) for r in rows]
 
 
-@router.post("/brand/generate", response_model=BrandAssetResponse)
-def create_brand(payload: BrandGenerateRequest, db: Session = Depends(get_db)):
-    generated = generate_brand_identity(
-        concept=payload.business_concept,
-        audience=payload.target_audience,
-        tone=payload.tone,
-        language=payload.language,
+@router.post("/brand/generate", response_model=BrandStudioResponse)
+def create_brand(payload: BrandStudioGenerateRequest, db: Session = Depends(get_db)):
+    category = payload.business_category or payload.business_concept or "Small Business"
+    desc = payload.business_description or payload.business_concept or category
+    personality = payload.brand_personality or payload.tone or "Warm & Trustworthy"
+    lang = payload.preferred_language or payload.language or "en"
+
+    generated = generate_brand_studio_kit(
+        business_category=category,
+        business_description=desc,
+        target_audience=payload.target_audience,
+        brand_personality=personality,
+        language=lang,
     )
     asset = BrandAsset(
-        business_concept=payload.business_concept,
-        tone=payload.tone,
-        language=payload.language,
+        business_concept=(payload.business_concept or category)[:180],
+        business_category=category[:120],
+        business_description=desc,
+        tone=personality[:60],
+        language=lang,
         names=generated.get("names", []),
         taglines=generated.get("taglines", []),
+        brand_descriptions=generated.get("brand_descriptions", []),
         mission=generated.get("mission", ""),
         color_palette=generated.get("color_palette", []),
+        logo_concepts=generated.get("logo_concepts", []),
+        brand_introduction=generated.get("brand_introduction", ""),
         packaging_ideas=generated.get("packaging_ideas", []),
+        generation_mode=generated["generation_mode"],
+        is_demo=generated["is_demo"],
+        data_source_note=generated["data_source_note"],
     )
     db.add(asset)
     db.commit()
     db.refresh(asset)
-    return asset
+    return _serialize_brand(asset)
 
 
 # ---------- Marketing Studio ----------
-@router.get("/marketing", response_model=list[MarketingCampaignResponse])
+@router.get("/marketing/history", response_model=list[MarketingStudioResponse])
+def list_marketing_history(db: Session = Depends(get_db)):
+    return db.query(MarketingCampaign).order_by(MarketingCampaign.id.desc()).limit(25).all()
+
+
+@router.get("/marketing", response_model=list[MarketingStudioResponse])
 def list_campaigns(db: Session = Depends(get_db)):
-    return db.query(MarketingCampaign).order_by(MarketingCampaign.id.desc()).limit(10).all()
+    return db.query(MarketingCampaign).order_by(MarketingCampaign.id.desc()).limit(25).all()
 
 
-@router.post("/marketing/generate", response_model=MarketingCampaignResponse)
-def create_campaign(payload: MarketingGenerateRequest, db: Session = Depends(get_db)):
-    generated = generate_marketing_content(
+@router.post("/marketing/generate", response_model=MarketingStudioResponse)
+def create_campaign(payload: MarketingStudioGenerateRequest, db: Session = Depends(get_db)):
+    platform = payload.platform or payload.channel or "WhatsApp"
+    generated = generate_marketing_studio_copy(
         brand_name=payload.brand_name,
+        business_category=payload.business_category,
         product_service=payload.product_service,
         audience=payload.audience,
-        channel=payload.channel,
+        content_type=payload.content_type,
+        platform=platform,
+        tone=payload.tone,
+        content_length=payload.content_length,
         goal=payload.goal,
         language=payload.language,
     )
@@ -447,7 +610,11 @@ def create_campaign(payload: MarketingGenerateRequest, db: Session = Depends(get
         brand_name=payload.brand_name,
         product_service=payload.product_service,
         audience=payload.audience,
-        channel=payload.channel,
+        channel=platform,
+        platform=platform,
+        content_type=payload.content_type,
+        tone=payload.tone,
+        content_length=payload.content_length,
         goal=payload.goal,
         language=payload.language,
         headline=str(generated.get("headline", payload.brand_name))[:220],
@@ -455,11 +622,40 @@ def create_campaign(payload: MarketingGenerateRequest, db: Session = Depends(get
         hashtags=list(generated.get("hashtags", []))[:8],
         cta=str(generated.get("cta", ""))[:180],
         poster_copy=str(generated.get("poster_copy", "")),
+        generation_mode=generated["generation_mode"],
+        is_demo=generated["is_demo"],
+        data_source_note=generated["data_source_note"],
     )
     db.add(campaign)
     db.commit()
     db.refresh(campaign)
     return campaign
+
+
+@router.patch("/marketing/{campaign_id}", response_model=MarketingStudioResponse)
+def update_campaign(
+    campaign_id: int,
+    payload: MarketingCampaignPatchRequest,
+    db: Session = Depends(get_db),
+):
+    campaign = db.query(MarketingCampaign).filter(MarketingCampaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Marketing campaign not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(campaign, field, value)
+    db.commit()
+    db.refresh(campaign)
+    return campaign
+
+
+@router.delete("/marketing/{campaign_id}")
+def delete_campaign(campaign_id: int, db: Session = Depends(get_db)):
+    campaign = db.query(MarketingCampaign).filter(MarketingCampaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Marketing campaign not found")
+    db.delete(campaign)
+    db.commit()
+    return {"deleted": True, "id": campaign_id}
 
 
 # ---------- AI Mentor ----------

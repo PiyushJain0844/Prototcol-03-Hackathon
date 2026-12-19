@@ -10,6 +10,8 @@ import type {
   GrowthEntry,
   HealthStatus,
   LanguageCode,
+  LaunchPlan,
+  LaunchTask,
   MarketingCampaign,
   MentorMessage,
   OpportunityCompareResponse,
@@ -140,29 +142,80 @@ export const api = {
   },
 
   generateBrand: async (payload: {
-    business_concept: string;
+    business_category?: string;
+    business_description?: string;
+    business_concept?: string;
     target_audience: string;
-    tone: string;
-    language: LanguageCode;
+    brand_personality?: string;
+    tone?: string;
+    preferred_language?: LanguageCode;
+    language?: LanguageCode;
   }): Promise<BrandAsset> => {
     const { data } = await apiClient.post<BrandAsset>('/brand/generate', payload);
     return data;
   },
 
   listCampaigns: async (): Promise<MarketingCampaign[]> => {
-    const { data } = await apiClient.get<MarketingCampaign[]>('/marketing');
+    const { data } = await apiClient.get<MarketingCampaign[]>('/marketing/history');
     return data;
   },
 
   generateCampaign: async (payload: {
     brand_name: string;
+    business_category?: string;
     product_service: string;
     audience: string;
-    channel: string;
+    content_type?: string;
+    platform?: string;
+    channel?: string;
+    tone?: 'Friendly' | 'Professional' | 'Promotional';
+    content_length?: 'Short' | 'Medium' | 'Detailed';
     goal: string;
     language: LanguageCode;
   }): Promise<MarketingCampaign> => {
     const { data } = await apiClient.post<MarketingCampaign>('/marketing/generate', payload);
+    return data;
+  },
+
+  updateCampaign: async (
+    id: number,
+    payload: Partial<Pick<MarketingCampaign, 'headline' | 'caption' | 'cta' | 'poster_copy' | 'hashtags'>>
+  ): Promise<MarketingCampaign> => {
+    const { data } = await apiClient.patch<MarketingCampaign>(`/marketing/${id}`, payload);
+    return data;
+  },
+
+  deleteCampaign: async (id: number): Promise<void> => {
+    await apiClient.delete(`/marketing/${id}`);
+  },
+
+  generateLaunchPlan: async (payload: {
+    business_name: string;
+    business_category: string;
+    business_description?: string;
+    target_audience: string;
+    budget: number;
+    language: LanguageCode;
+  }): Promise<LaunchPlan> => {
+    const { data } = await apiClient.post<LaunchPlan>('/roadmap/generate', payload);
+    return data;
+  },
+
+  listLaunchPlans: async (): Promise<LaunchPlan[]> => {
+    const { data } = await apiClient.get<LaunchPlan[]>('/roadmap/plans');
+    return data;
+  },
+
+  getLaunchPlan: async (id: number): Promise<LaunchPlan> => {
+    const { data } = await apiClient.get<LaunchPlan>(`/roadmap/${id}`);
+    return data;
+  },
+
+  updateLaunchTask: async (
+    taskId: number,
+    payload: Partial<Pick<LaunchTask, 'status' | 'priority' | 'task_title' | 'description' | 'practical_instructions'>>
+  ): Promise<LaunchTask> => {
+    const { data } = await apiClient.patch<LaunchTask>(`/roadmap/tasks/${taskId}`, payload);
     return data;
   },
 

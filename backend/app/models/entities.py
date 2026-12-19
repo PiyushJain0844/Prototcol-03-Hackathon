@@ -112,13 +112,21 @@ class BrandAsset(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     business_concept = Column(String(180), nullable=False)
+    business_category = Column(String(120), default="Small Business")
+    business_description = Column(Text, default="")
     tone = Column(String(60), nullable=False)
     language = Column(String(10), default="en")
     names = Column(JSON, default=list)
     taglines = Column(JSON, default=list)
+    brand_descriptions = Column(JSON, default=list)
     mission = Column(Text, nullable=False)
     color_palette = Column(JSON, default=list)
+    logo_concepts = Column(JSON, default=list)
+    brand_introduction = Column(Text, default="")
     packaging_ideas = Column(JSON, default=list)
+    generation_mode = Column(String(30), default="demo-fallback")
+    is_demo = Column(Boolean, default=True)
+    data_source_note = Column(String(260), default="")
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
 
@@ -130,6 +138,10 @@ class MarketingCampaign(Base):
     product_service = Column(String(220), nullable=False)
     audience = Column(String(180), nullable=False)
     channel = Column(String(60), nullable=False)
+    content_type = Column(String(100), default="WhatsApp promotional message")
+    platform = Column(String(60), default="WhatsApp")
+    tone = Column(String(40), default="Friendly")
+    content_length = Column(String(30), default="Medium")
     goal = Column(String(80), nullable=False)
     language = Column(String(10), default="en")
     headline = Column(String(220), nullable=False)
@@ -137,6 +149,9 @@ class MarketingCampaign(Base):
     hashtags = Column(JSON, default=list)
     cta = Column(String(180), nullable=False)
     poster_copy = Column(Text, nullable=False)
+    generation_mode = Column(String(30), default="demo-fallback")
+    is_demo = Column(Boolean, default=True)
+    data_source_note = Column(String(260), default="")
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
 
@@ -219,4 +234,40 @@ class FinancialScenario(Base):
     inputs = Column(JSON, default=dict, nullable=False)
     results = Column(JSON, default=dict, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow)
+
+
+class LaunchPlan(Base):
+    __tablename__ = "launch_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    business_name = Column(String(200), nullable=False)
+    business_category = Column(String(100), default="Small Business")
+    target_audience = Column(String(260), default="Local community customers")
+    language = Column(String(10), default="en")
+    generation_mode = Column(String(30), default="demo-fallback")
+    is_demo = Column(Boolean, default=True, nullable=False)
+    data_source_note = Column(String(260), default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    plan_tasks = relationship("LaunchTask", back_populates="plan", cascade="all, delete-orphan")
+
+
+class LaunchTask(Base):
+    __tablename__ = "launch_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    plan_id = Column(Integer, ForeignKey("launch_plans.id"), nullable=False, index=True)
+    phase = Column(String(80), nullable=False)
+    phase_index = Column(Integer, default=1)
+    task_title = Column(String(220), nullable=False)
+    description = Column(Text, nullable=False)
+    deadline = Column(String(40), nullable=False)  # e.g., Day 2
+    priority = Column(String(20), default="medium")
+    status = Column(String(20), default="todo")  # todo | in_progress | done
+    practical_instructions = Column(Text, default="")
+    sort_order = Column(Integer, default=0)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
+    plan = relationship("LaunchPlan", back_populates="plan_tasks")
 
