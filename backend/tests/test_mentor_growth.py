@@ -43,7 +43,9 @@ def api_url():
 def test_multilingual_contextual_mentor(api_url):
     ctx = requests.get(f"{api_url}/api/mentor/context?language=en", timeout=5)
     assert ctx.status_code == 200
-    assert len(ctx.json()["suggested_questions"]) >= 3
+    ctx_data = ctx.json()
+    assert len(ctx_data["suggested_questions"]) >= 3
+    assert "latest_financial_summary" in ctx_data
 
     for lang, msg in [
         ("en", "How should I price my products and explain gross profit vs net profit?"),

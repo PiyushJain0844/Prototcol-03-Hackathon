@@ -64,6 +64,8 @@ export function GrowthPage() {
   const [unitPrice, setUnitPrice] = useState(350);
   const [orderStatus, setOrderStatus] = useState<OrderStatus>('pending');
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
 
   // Expense form
   const [expCategory, setExpCategory] = useState('Raw Materials');
@@ -107,11 +109,13 @@ export function GrowthPage() {
       unit_price: Number(unitPrice) || 1,
       order_status: orderStatus,
       payment_status: paymentStatus,
+      notes: orderNotes,
     });
     setCustomerName('');
     setCustomerContact('');
     setProductName('');
     setQuantity(1);
+    setOrderNotes('');
     setOrderOpen(false);
     await refreshAll();
   };
@@ -332,18 +336,34 @@ export function GrowthPage() {
       {/* ORDERS MANAGEMENT */}
       {activeTab === 'orders' && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <CardTitle>Customer Order History</CardTitle>
-              <CardDescription>Update order fulfillment and payment status inline.</CardDescription>
+              <CardDescription>Filter by status and update fulfillment or payment inline.</CardDescription>
             </div>
-            <Button size="sm" onClick={() => setOrderOpen(true)}>
-              <Plus className="h-4 w-4" /> New Order
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex flex-wrap gap-1 rounded-full bg-ivory p-1 border border-forest-200">
+                {(['all', 'pending', 'in_progress', 'delivered', 'cancelled'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setOrderFilter(st)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize transition-colors ${
+                      orderFilter === st ? 'bg-forest-600 text-ivory' : 'text-forest-800 hover:bg-sage/60'
+                    }`}
+                  >
+                    {st.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
+              <Button size="sm" onClick={() => setOrderOpen(true)}>
+                <Plus className="h-4 w-4" /> New Order
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="overflow-x-auto">
-            {orders.length === 0 ? (
-              <p className="text-sm text-charcoal/65 text-center py-8">No orders recorded yet.</p>
+            {orders.filter((o) => orderFilter === 'all' || o.order_status === orderFilter).length === 0 ? (
+              <p className="text-sm text-charcoal/65 text-center py-8">No orders match this filter yet.</p>
             ) : (
               <table className="w-full text-sm text-left min-w-[720px]">
                 <thead>
@@ -357,7 +377,9 @@ export function GrowthPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-forest-50">
-                  {orders.map((ord) => (
+                  {orders
+                    .filter((o) => orderFilter === 'all' || o.order_status === orderFilter)
+                    .map((ord) => (
                     <tr key={ord.id}>
                       <td className="py-3 pr-3">
                         <p className="font-bold text-forest-800">{ord.customer_name}</p>
@@ -365,7 +387,10 @@ export function GrowthPage() {
                       </td>
                       <td className="py-3 px-3">
                         <p className="font-medium">{ord.product_name}</p>
-                        <p className="text-[11px] text-charcoal/55">{ord.quantity} × {formatINR(ord.unit_price)}</p>
+                        <p className="text-[11px] text-charcoal/55">
+                          {ord.quantity} × {formatINR(ord.unit_price)}
+                          {ord.notes ? ` • ${ord.notes}` : ''}
+                        </p>
                       </td>
                       <td className="py-3 px-3 font-bold text-forest-800">{formatINR(ord.total_amount)}</td>
                       <td className="py-3 px-3">
@@ -528,6 +553,10 @@ export function GrowthPage() {
                 <option value="paid">Paid</option>
               </Select>
             </div>
+          </div>
+          <div className="space-y-1">
+            <Label>Order Notes (optional)</Label>
+            <Input value={orderNotes} onChange={(e) => setOrderNotes(e.target.value)} placeholder="e.g., Delivery slot, custom size or gift wrap" />
           </div>
           <p className="text-xs font-bold text-forest-800">Total Order Value: {formatINR(quantity * unitPrice)}</p>
           <div className="flex justify-end gap-2 pt-2">

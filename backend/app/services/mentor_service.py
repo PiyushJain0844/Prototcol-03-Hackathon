@@ -113,6 +113,7 @@ def generate_contextual_mentor_reply(
     pending_mkt = context.get("pending_marketing_tasks", 0)
     actual_orders = context.get("actual_orders_count", 0)
     actual_rev = context.get("actual_revenue", 0.0)
+    fin_summary = context.get("latest_financial_summary") or "No simulator estimate saved yet"
 
     # Privacy-conscious prompt — never sends emails, phone numbers, keys, or private IDs
     prompt = f"""
@@ -124,6 +125,7 @@ ANONYMIZED BUSINESS CONTEXT:
 - Selected business: {active_biz}
 - Core skills: {skills}
 - Available starter budget: {budget_text}
+- Latest financial calculation: {fin_summary}
 - 30-day roadmap completion: {rm_pct}% ({pending_mkt} marketing/outreach task(s) still pending)
 - Actual recorded orders so far: {actual_orders} (₹{actual_rev:,.0f} recorded sales)
 
@@ -153,6 +155,9 @@ Give 3–5 clear, actionable steps tailored directly to her business context.
         else ""
     )
 
+    fin_note_en = (
+        f"\n\n**From your simulator:** {fin_summary}." if context.get("latest_financial_summary") else ""
+    )
     if language == "hi":
         if any(w in q for w in ["price", "margin", "profit", "कीमत", "मुनाफा", "मार्जिन", "नफा"]):
             return (
@@ -161,6 +166,7 @@ Give 3–5 clear, actionable steps tailored directly to her business context.
                 "• **मार्जिन क्या है?** बिक्री कीमत में से लागत घटाकर जो हिस्सा बचता है उसे मार्जिन कहते हैं।\n"
                 "• **उदाहरण:** यदि आप ₹100 की चीज़ ₹150 में बेचें, तो ₹50 आपकी ग्रॉस बचत है। बाद में गैस/बिजली/विज्ञापन का खर्च घटाने पर असली 'नेट प्रॉफिट' मिलता है।\n"
                 f"• ₹{budget or 20000:,.0f} बजट में पहले 10 ट्रायल ऑर्डर पर कीमत जांचें।"
+                + (f"\n• **आपके सिम्युलेटर के अनुसार:** {fin_summary}।" if context.get("latest_financial_summary") else "")
                 + roadmap_nudge_hi,
                 "demo-fallback",
             )
@@ -220,6 +226,7 @@ Give 3–5 clear, actionable steps tailored directly to her business context.
             "1. **Add all unit costs:** Raw materials + packaging + delivery + your own time. Suppose one item costs ₹100 to make.\n"
             "2. **Gross Profit vs Net Profit (simple example):** If you sell that ₹100 item for ₹160, you earn **₹60 gross profit**. Once you subtract monthly fixed bills (like Wi-Fi or marketing), what remains is your **net profit**.\n"
             "3. **Handling bargaining politely:** Instead of cutting your price, offer a small value perk (e.g., *“Our prices reflect fresh small-batch quality — if you order a combo of 3, I can give ₹40 off.”*)."
+            + fin_note_en
             + roadmap_nudge_en,
             "demo-fallback",
         )

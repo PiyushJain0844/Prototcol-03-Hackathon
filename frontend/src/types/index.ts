@@ -534,5 +534,6 @@ export interface MentorContext {
   pending_marketing_tasks: number;
   actual_orders_count: number;
   actual_revenue: number;
+  latest_financial_summary?: string | null;
   suggested_questions: string[];
 }

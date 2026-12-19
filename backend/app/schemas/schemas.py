@@ -805,5 +805,6 @@ class MentorContextResponse(BaseModel):
     pending_marketing_tasks: int
     actual_orders_count: int
     actual_revenue: float
+    latest_financial_summary: Optional[str] = None
     suggested_questions: list[str]
 

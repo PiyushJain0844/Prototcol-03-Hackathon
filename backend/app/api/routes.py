@@ -710,6 +710,33 @@ def _build_mentor_context(db: Session) -> dict:
         )
 
     orders = db.query(BusinessOrder).filter(BusinessOrder.order_status != "cancelled").all()
+
+    latest_fin = None
+    fin_scenario = (
+        db.query(FinancialScenario)
+        .filter(FinancialScenario.scenario_type == "simulation")
+        .order_by(FinancialScenario.id.desc())
+        .first()
+    )
+    if fin_scenario and isinstance(fin_scenario.results, dict):
+        res_d = fin_scenario.results
+        rev = res_d.get("monthly_revenue")
+        net = res_d.get("net_profit")
+        be = (res_d.get("break_even") or {}).get("monthly_break_even_units")
+        if rev is not None and net is not None:
+            latest_fin = (
+                f"Simulated est.: ₹{float(rev):,.0f}/mo revenue, ₹{float(net):,.0f}/mo net"
+                + (f", break-even {be} units/mo" if be is not None else "")
+            )
+    if not latest_fin:
+        sim_rec = db.query(SimulationRecord).order_by(SimulationRecord.id.desc()).first()
+        if sim_rec:
+            latest_fin = (
+                f"Simulated est.: ₹{sim_rec.monthly_revenue:,.0f}/mo revenue, "
+                f"₹{sim_rec.monthly_profit:,.0f}/mo net ({sim_rec.profit_margin_pct:.1f}% margin), "
+                f"break-even {sim_rec.break_even_units} units/mo"
+            )
+
     return {
         "active_business": active_biz,
         "skills": (profile.skills if profile else [])[:6],
@@ -718,6 +745,7 @@ def _build_mentor_context(db: Session) -> dict:
         "pending_marketing_tasks": pending_mkt,
         "actual_orders_count": len(orders),
         "actual_revenue": round(sum(o.total_amount for o in orders), 2),
+        "latest_financial_summary": latest_fin,
     }
 
 

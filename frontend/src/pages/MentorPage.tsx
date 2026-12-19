@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowRight,
   MessageSquareHeart,
   Mic,
   MicOff,
@@ -249,9 +251,25 @@ export function MentorPage() {
                 <span className="text-gold font-semibold">Actual Recorded Sales:</span>{' '}
                 {context?.actual_orders_count ?? 0} orders ({formatINR(context?.actual_revenue ?? 0)})
               </p>
+              {context?.latest_financial_summary && (
+                <p>
+                  <span className="text-gold font-semibold">Simulator Ref:</span>{' '}
+                  {context.latest_financial_summary}
+                </p>
+              )}
               {Boolean(context?.pending_marketing_tasks) && (
-                <div className="rounded-xl bg-white/10 border border-gold/30 p-2.5 text-gold-light mt-2">
-                  Tip: You have {context?.pending_marketing_tasks} pending marketing/branding task(s) in your 30-day roadmap!
+                <div className="rounded-xl bg-white/10 border border-gold/30 p-2.5 text-gold-light mt-2 space-y-1.5">
+                  <p>
+                    Tip: You have {context?.pending_marketing_tasks} pending marketing/branding task(s) in your 30-day roadmap!
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-0.5">
+                    <Link to="/roadmap" className="inline-flex items-center gap-1 font-bold underline underline-offset-2 text-ivory hover:text-gold">
+                      Open Roadmap <ArrowRight className="h-3 w-3" />
+                    </Link>
+                    <Link to="/marketing-studio" className="inline-flex items-center gap-1 font-bold underline underline-offset-2 text-ivory hover:text-gold">
+                      Marketing Studio <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
                 </div>
               )}
               <p className="text-[10px] text-ivory/60 pt-1">
