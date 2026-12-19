@@ -1,10 +1,12 @@
 import axios from 'axios';
 import type {
   BrandAsset,
+  BreakEvenResponse,
   BusinessIdea,
   BusinessPreference,
   DashboardData,
   ExperienceLevel,
+  FinanceSimulateResponse,
   GrowthEntry,
   HealthStatus,
   LanguageCode,
@@ -13,9 +15,13 @@ import type {
   OpportunityCompareResponse,
   OpportunityGenerateResponse,
   OpportunityItem,
+  PricingResponse,
   RoadmapTask,
+  SavedFinancialScenario,
   SchemeItem,
   SimulationRecord,
+  StartupCostItem,
+  StartupCostResponse,
   UserProfile,
 } from '@/types';
 
@@ -253,5 +259,77 @@ export const api = {
       { opportunity_ids, language }
     );
     return data;
+  },
+
+  calculateStartupCost: async (payload: {
+    business_name: string;
+    items: StartupCostItem[];
+    save_scenario?: boolean;
+  }): Promise<StartupCostResponse> => {
+    const { data } = await apiClient.post<StartupCostResponse>(
+      '/finance/startup-cost',
+      payload
+    );
+    return data;
+  },
+
+  calculatePricing: async (payload: {
+    business_name: string;
+    raw_material_cost: number;
+    labour_cost: number;
+    packaging_cost: number;
+    transportation_cost: number;
+    other_expenses: number;
+    batch_size: number;
+    desired_margin_pct: number;
+    save_scenario?: boolean;
+  }): Promise<PricingResponse> => {
+    const { data } = await apiClient.post<PricingResponse>('/finance/pricing', payload);
+    return data;
+  },
+
+  calculateBreakEven: async (payload: {
+    business_name: string;
+    startup_investment: number;
+    monthly_fixed_costs: number;
+    selling_price: number;
+    variable_cost_per_unit: number;
+    expected_monthly_units: number;
+    save_scenario?: boolean;
+  }): Promise<BreakEvenResponse> => {
+    const { data } = await apiClient.post<BreakEvenResponse>(
+      '/finance/break-even',
+      payload
+    );
+    return data;
+  },
+
+  simulateFinance: async (payload: {
+    business_name: string;
+    startup_investment: number;
+    expected_orders: number;
+    selling_price: number;
+    production_cost_per_unit: number;
+    monthly_operating_expenses: number;
+    save_scenario?: boolean;
+  }): Promise<FinanceSimulateResponse> => {
+    const { data } = await apiClient.post<FinanceSimulateResponse>(
+      '/finance/simulate',
+      payload
+    );
+    return data;
+  },
+
+  listFinancialScenarios: async (
+    scenarioType?: string
+  ): Promise<SavedFinancialScenario[]> => {
+    const { data } = await apiClient.get<SavedFinancialScenario[]>('/finance/scenarios', {
+      params: scenarioType ? { scenario_type: scenarioType } : undefined,
+    });
+    return data;
+  },
+
+  deleteFinancialScenario: async (id: number): Promise<void> => {
+    await apiClient.delete(`/finance/scenarios/${id}`);
   },
 };

@@ -377,3 +377,176 @@ class OpportunityCompareResponse(BaseModel):
 class OpportunitySaveUpdate(BaseModel):
     is_saved: bool
 
+
+# ---------- Business Simulator & Financial Intelligence ----------
+class StartupCostItemInput(BaseModel):
+    key: str = Field(..., min_length=1, max_length=60)
+    label: str = Field(..., min_length=1, max_length=120)
+    amount: float = Field(default=0, ge=0, le=50000000)
+    note: str = Field(default="", max_length=200)
+
+
+class StartupCostRequest(BaseModel):
+    business_name: str = Field(default="My Small Business", min_length=1, max_length=180)
+    items: list[StartupCostItemInput] = Field(..., min_length=1)
+    save_scenario: bool = False
+
+
+class StartupCostBreakdownItem(BaseModel):
+    key: str
+    label: str
+    amount: float
+    share_pct: float
+    note: str
+
+
+class StartupCostResponse(BaseModel):
+    scenario_id: Optional[int] = None
+    business_name: str
+    total_startup_investment: float
+    largest_cost_category: str
+    breakdown: list[StartupCostBreakdownItem]
+    assumptions: list[str]
+    disclaimer: str
+
+
+class PricingRequest(BaseModel):
+    business_name: str = Field(default="My Product", min_length=1, max_length=180)
+    raw_material_cost: float = Field(default=0, ge=0)
+    labour_cost: float = Field(default=0, ge=0)
+    packaging_cost: float = Field(default=0, ge=0)
+    transportation_cost: float = Field(default=0, ge=0)
+    other_expenses: float = Field(default=0, ge=0)
+    batch_size: int = Field(default=1, ge=1, le=100000)
+    desired_margin_pct: float = Field(default=30, ge=0, le=90)
+    save_scenario: bool = False
+
+
+class PricingCostComponent(BaseModel):
+    name: str
+    amount: float
+    share_pct: float
+
+
+class PricingResponse(BaseModel):
+    scenario_id: Optional[int] = None
+    business_name: str
+    batch_size: int
+    total_production_cost: float
+    cost_per_product: float
+    desired_margin_pct: float
+    suggested_selling_price: float
+    profit_per_sale: float
+    achieved_margin_pct: float
+    markup_pct: float
+    cost_breakdown: list[PricingCostComponent]
+    plain_explanation: list[str]
+    assumptions: list[str]
+    disclaimer: str
+
+
+class BreakEvenRequest(BaseModel):
+    business_name: str = Field(default="My Small Business", min_length=1, max_length=180)
+    startup_investment: float = Field(default=0, ge=0)
+    monthly_fixed_costs: float = Field(default=0, ge=0)
+    selling_price: float = Field(default=0, ge=0)
+    variable_cost_per_unit: float = Field(default=0, ge=0)
+    expected_monthly_units: int = Field(default=0, ge=0)
+    save_scenario: bool = False
+
+
+class BreakEvenCurvePoint(BaseModel):
+    units: int
+    revenue: float
+    total_cost: float
+    profit: float
+
+
+class BreakEvenResponse(BaseModel):
+    scenario_id: Optional[int] = None
+    business_name: str
+    startup_investment: float
+    monthly_fixed_costs: float
+    selling_price: float
+    variable_cost_per_unit: float
+    contribution_per_unit: float
+    contribution_margin_pct: float
+    achievable: bool
+    monthly_break_even_units: Optional[int] = None
+    monthly_break_even_revenue: Optional[float] = None
+    investment_recovery_months: Optional[float] = None
+    investment_recovery_units: Optional[int] = None
+    monthly_net_profit_at_expected: float
+    status_label: str
+    explanation: str
+    curve: list[BreakEvenCurvePoint]
+    assumptions: list[str]
+    disclaimer: str
+
+
+class FinanceSimulateRequest(BaseModel):
+    business_name: str = Field(default="My Small Business", min_length=1, max_length=180)
+    startup_investment: float = Field(default=0, ge=0)
+    expected_orders: int = Field(default=0, ge=0, le=1000000)
+    selling_price: float = Field(default=0, ge=0)
+    production_cost_per_unit: float = Field(default=0, ge=0)
+    monthly_operating_expenses: float = Field(default=0, ge=0)
+    save_scenario: bool = False
+
+
+class ScenarioSummary(BaseModel):
+    name: Literal["Conservative", "Moderate", "Optimistic"]
+    label: str
+    orders: int
+    selling_price: float
+    unit_cost: float
+    monthly_revenue: float
+    variable_expenses: float
+    operating_expenses: float
+    total_expenses: float
+    gross_profit: float
+    net_profit: float
+    net_margin_pct: float
+    break_even_units: Optional[int] = None
+
+
+class MonthlyProjectionRow(BaseModel):
+    month: str
+    orders: int
+    revenue: float
+    total_expenses: float
+    gross_profit: float
+    net_profit: float
+    cumulative_cashflow: float
+
+
+class FinanceSimulateResponse(BaseModel):
+    scenario_id: Optional[int] = None
+    business_name: str
+    startup_investment: float
+    operating_expenses: float
+    variable_expenses: float
+    total_monthly_expenses: float
+    monthly_revenue: float
+    gross_profit: float
+    net_profit: float
+    gross_margin_pct: float
+    net_margin_pct: float
+    is_profitable: bool
+    scenarios: list[ScenarioSummary]
+    monthly_projection: list[MonthlyProjectionRow]
+    break_even: BreakEvenResponse
+    assumptions: list[str]
+    disclaimer: str
+
+
+class SavedFinancialScenarioResponse(BaseModel):
+    id: int
+    scenario_type: str
+    business_name: str
+    inputs: dict[str, Any]
+    results: dict[str, Any]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+

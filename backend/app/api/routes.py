@@ -7,6 +7,7 @@ from backend.app.database.session import get_db
 from backend.app.models.entities import (
     BrandAsset,
     BusinessIdea,
+    FinancialScenario,
     GrowthEntry,
     MarketingCampaign,
     MentorMessage,
@@ -18,8 +19,12 @@ from backend.app.models.entities import (
 from backend.app.schemas.schemas import (
     BrandAssetResponse,
     BrandGenerateRequest,
+    BreakEvenRequest,
+    BreakEvenResponse,
     BusinessIdeaResponse,
     DiscoverIdeasRequest,
+    FinanceSimulateRequest,
+    FinanceSimulateResponse,
     GrowthEntryCreate,
     GrowthEntryResponse,
     HealthResponse,
@@ -34,12 +39,17 @@ from backend.app.schemas.schemas import (
     OpportunityItemResponse,
     OpportunityProfileInput,
     OpportunitySaveUpdate,
+    PricingRequest,
+    PricingResponse,
     RoadmapTaskCreate,
     RoadmapTaskResponse,
     RoadmapTaskUpdate,
+    SavedFinancialScenarioResponse,
     SchemeItem,
     SimulationRequest,
     SimulationResponse,
+    StartupCostRequest,
+    StartupCostResponse,
     UserProfileCreate,
     UserProfileResponse,
 )
@@ -49,6 +59,12 @@ from backend.app.services.ai_service import (
     generate_marketing_content,
     generate_mentor_reply,
     generate_simulation_advice,
+)
+from backend.app.services.finance_engine import (
+    calculate_break_even,
+    calculate_pricing,
+    calculate_startup_cost,
+    simulate_business_finance,
 )
 from backend.app.services.opportunity_ai_service import generate_opportunities
 from backend.app.services.skill_intelligence import INDICATIVE_DISCLAIMER
@@ -697,3 +713,133 @@ def compare_opportunities(
         ),
         disclaimer=INDICATIVE_DISCLAIMER,
     )
+
+
+# ---------- Business Simulator & Financial Intelligence ----------
+def _save_financial_scenario(
+    db: Session,
+    *,
+    scenario_type: str,
+    business_name: str,
+    inputs: dict,
+    results: dict,
+) -> int:
+    profile = _get_latest_profile(db)
+    rec = FinancialScenario(
+        user_id=profile.id if profile else None,
+        scenario_type=scenario_type,
+        business_name=business_name,
+        inputs=inputs,
+        results=results,
+    )
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return rec.id
+
+
+@router.post("/finance/startup-cost", response_model=StartupCostResponse)
+def finance_startup_cost(payload: StartupCostRequest, db: Session = Depends(get_db)):
+    result = calculate_startup_cost(
+        business_name=payload.business_name,
+        items=[item.model_dump() for item in payload.items],
+    )
+    scenario_id = None
+    if payload.save_scenario:
+        scenario_id = _save_financial_scenario(
+            db,
+            scenario_type="startup-cost",
+            business_name=payload.business_name,
+            inputs=payload.model_dump(),
+            results=result,
+        )
+    return StartupCostResponse(scenario_id=scenario_id, **result)
+
+
+@router.post("/finance/pricing", response_model=PricingResponse)
+def finance_pricing(payload: PricingRequest, db: Session = Depends(get_db)):
+    result = calculate_pricing(
+        business_name=payload.business_name,
+        raw_material_cost=payload.raw_material_cost,
+        labour_cost=payload.labour_cost,
+        packaging_cost=payload.packaging_cost,
+        transportation_cost=payload.transportation_cost,
+        other_expenses=payload.other_expenses,
+        batch_size=payload.batch_size,
+        desired_margin_pct=payload.desired_margin_pct,
+    )
+    scenario_id = None
+    if payload.save_scenario:
+        scenario_id = _save_financial_scenario(
+            db,
+            scenario_type="pricing",
+            business_name=payload.business_name,
+            inputs=payload.model_dump(),
+            results=result,
+        )
+    return PricingResponse(scenario_id=scenario_id, **result)
+
+
+@router.post("/finance/break-even", response_model=BreakEvenResponse)
+def finance_break_even(payload: BreakEvenRequest, db: Session = Depends(get_db)):
+    result = calculate_break_even(
+        business_name=payload.business_name,
+        startup_investment=payload.startup_investment,
+        monthly_fixed_costs=payload.monthly_fixed_costs,
+        selling_price=payload.selling_price,
+        variable_cost_per_unit=payload.variable_cost_per_unit,
+        expected_monthly_units=payload.expected_monthly_units,
+    )
+    scenario_id = None
+    if payload.save_scenario:
+        scenario_id = _save_financial_scenario(
+            db,
+            scenario_type="break-even",
+            business_name=payload.business_name,
+            inputs=payload.model_dump(),
+            results=result,
+        )
+    return BreakEvenResponse(scenario_id=scenario_id, **result)
+
+
+@router.post("/finance/simulate", response_model=FinanceSimulateResponse)
+def finance_simulate(payload: FinanceSimulateRequest, db: Session = Depends(get_db)):
+    result = simulate_business_finance(
+        business_name=payload.business_name,
+        startup_investment=payload.startup_investment,
+        expected_orders=payload.expected_orders,
+        selling_price=payload.selling_price,
+        production_cost_per_unit=payload.production_cost_per_unit,
+        monthly_operating_expenses=payload.monthly_operating_expenses,
+    )
+    scenario_id = None
+    if payload.save_scenario:
+        scenario_id = _save_financial_scenario(
+            db,
+            scenario_type="simulation",
+            business_name=payload.business_name,
+            inputs=payload.model_dump(),
+            results=result,
+        )
+    return FinanceSimulateResponse(scenario_id=scenario_id, **result)
+
+
+@router.get("/finance/scenarios", response_model=list[SavedFinancialScenarioResponse])
+def list_financial_scenarios(
+    scenario_type: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    q = db.query(FinancialScenario)
+    if scenario_type:
+        q = q.filter(FinancialScenario.scenario_type == scenario_type)
+    return q.order_by(FinancialScenario.id.desc()).limit(25).all()
+
+
+@router.delete("/finance/scenarios/{scenario_id}")
+def delete_financial_scenario(scenario_id: int, db: Session = Depends(get_db)):
+    rec = db.query(FinancialScenario).filter(FinancialScenario.id == scenario_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail="Financial scenario not found")
+    db.delete(rec)
+    db.commit()
+    return {"deleted": True, "id": scenario_id}

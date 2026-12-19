@@ -286,3 +286,122 @@ export interface OpportunityCompareResponse {
   summary_note: string;
   disclaimer: string;
 }
+
+// ---------- Business Simulator & Financial Intelligence ----------
+export interface StartupCostItem {
+  key: string;
+  label: string;
+  amount: number;
+  note: string;
+}
+
+export interface StartupCostResponse {
+  scenario_id?: number | null;
+  business_name: string;
+  total_startup_investment: number;
+  largest_cost_category: string;
+  breakdown: (StartupCostItem & { share_pct: number })[];
+  assumptions: string[];
+  disclaimer: string;
+}
+
+export interface PricingResponse {
+  scenario_id?: number | null;
+  business_name: string;
+  batch_size: number;
+  total_production_cost: number;
+  cost_per_product: number;
+  desired_margin_pct: number;
+  suggested_selling_price: number;
+  profit_per_sale: number;
+  achieved_margin_pct: number;
+  markup_pct: number;
+  cost_breakdown: { name: string; amount: number; share_pct: number }[];
+  plain_explanation: string[];
+  assumptions: string[];
+  disclaimer: string;
+}
+
+export interface BreakEvenCurvePoint {
+  units: number;
+  revenue: number;
+  total_cost: number;
+  profit: number;
+}
+
+export interface BreakEvenResponse {
+  scenario_id?: number | null;
+  business_name: string;
+  startup_investment: number;
+  monthly_fixed_costs: number;
+  selling_price: number;
+  variable_cost_per_unit: number;
+  contribution_per_unit: number;
+  contribution_margin_pct: number;
+  achievable: boolean;
+  monthly_break_even_units: number | null;
+  monthly_break_even_revenue: number | null;
+  investment_recovery_months: number | null;
+  investment_recovery_units: number | null;
+  monthly_net_profit_at_expected: number;
+  status_label: string;
+  explanation: string;
+  curve: BreakEvenCurvePoint[];
+  assumptions: string[];
+  disclaimer: string;
+}
+
+export interface ScenarioSummary {
+  name: 'Conservative' | 'Moderate' | 'Optimistic';
+  label: string;
+  orders: number;
+  selling_price: number;
+  unit_cost: number;
+  monthly_revenue: number;
+  variable_expenses: number;
+  operating_expenses: number;
+  total_expenses: number;
+  gross_profit: number;
+  net_profit: number;
+  net_margin_pct: number;
+  break_even_units: number | null;
+}
+
+export interface MonthlyProjectionRow {
+  month: string;
+  orders: number;
+  revenue: number;
+  total_expenses: number;
+  gross_profit: number;
+  net_profit: number;
+  cumulative_cashflow: number;
+}
+
+export interface FinanceSimulateResponse {
+  scenario_id?: number | null;
+  business_name: string;
+  startup_investment: number;
+  operating_expenses: number;
+  variable_expenses: number;
+  total_monthly_expenses: number;
+  monthly_revenue: number;
+  gross_profit: number;
+  net_profit: number;
+  gross_margin_pct: number;
+  net_margin_pct: number;
+  is_profitable: boolean;
+  scenarios: ScenarioSummary[];
+  monthly_projection: MonthlyProjectionRow[];
+  break_even: BreakEvenResponse;
+  assumptions: string[];
+  disclaimer: string;
+}
+
+export interface SavedFinancialScenario {
+  id: number;
+  scenario_type: string;
+  business_name: string;
+  inputs: Record<string, unknown>;
+  results: Record<string, unknown>;
+  created_at: string;
+}

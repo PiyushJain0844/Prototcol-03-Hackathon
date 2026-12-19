@@ -208,3 +208,15 @@ class OpportunityRecord(Base):
     input_snapshot = Column(JSON, default=dict, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
+
+class FinancialScenario(Base):
+    __tablename__ = "financial_scenarios"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("user_profiles.id"), nullable=True)
+    scenario_type = Column(String(40), nullable=False, index=True)  # startup-cost | pricing | simulation | break-even
+    business_name = Column(String(180), nullable=False)
+    inputs = Column(JSON, default=dict, nullable=False)
+    results = Column(JSON, default=dict, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+
