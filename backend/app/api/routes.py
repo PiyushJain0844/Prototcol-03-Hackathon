@@ -197,22 +197,59 @@ def get_dashboard(db: Session = Depends(get_db)):
     _ensure_seed_data(db, profile.id if profile else None)
 
     ideas = db.query(BusinessIdea).order_by(BusinessIdea.is_selected.desc(), BusinessIdea.id.desc()).limit(6).all()
+    latest_plan = db.query(LaunchPlan).order_by(LaunchPlan.id.desc()).first()
     tasks = db.query(RoadmapTask).order_by(RoadmapTask.sort_order.asc()).all()
     growth = db.query(GrowthEntry).order_by(GrowthEntry.id.asc()).all()
     sims = db.query(SimulationRecord).order_by(SimulationRecord.id.desc()).limit(3).all()
 
-    total_tasks = len(tasks)
-    done_tasks = sum(1 for t in tasks if t.status == "done")
-    in_progress_tasks = sum(1 for t in tasks if t.status == "in_progress")
-    total_revenue = sum(g.revenue for g in growth)
-    total_expenses = sum(g.expenses for g in growth)
-    total_orders = sum(g.orders for g in growth)
+    if latest_plan and latest_plan.plan_tasks:
+        ordered_plan_tasks = sorted(latest_plan.plan_tasks, key=lambda t: (t.phase_index, t.sort_order, t.id))
+        total_tasks = len(ordered_plan_tasks)
+        done_tasks = sum(1 for t in ordered_plan_tasks if t.status == "done")
+        in_progress_tasks = sum(1 for t in ordered_plan_tasks if t.status == "in_progress")
+        next_tasks_payload = [
+            {
+                "id": t.id,
+                "phase": t.phase,
+                "week_label": t.deadline,
+                "title": t.task_title,
+                "description": t.description,
+                "priority": t.priority,
+                "status": t.status,
+                "sort_order": t.sort_order,
+                "created_at": t.created_at.isoformat(),
+            }
+            for t in ordered_plan_tasks
+            if t.status != "done"
+        ][:4]
+    else:
+        total_tasks = len(tasks)
+        done_tasks = sum(1 for t in tasks if t.status == "done")
+        in_progress_tasks = sum(1 for t in tasks if t.status == "in_progress")
+        next_tasks_payload = [
+            RoadmapTaskResponse.model_validate(t).model_dump()
+            for t in tasks
+            if t.status != "done"
+        ][:4]
+
+    actual_orders = db.query(BusinessOrder).filter(BusinessOrder.order_status != "cancelled").all()
+    actual_expenses = db.query(BusinessExpense).all()
+    if actual_orders or actual_expenses:
+        total_revenue = sum(o.total_amount for o in actual_orders)
+        total_expenses = sum(e.amount for e in actual_expenses)
+        total_orders = len(actual_orders)
+        latest_month_rev = actual_orders[-1].total_amount if actual_orders else 0
+    else:
+        total_revenue = sum(g.revenue for g in growth)
+        total_expenses = sum(g.expenses for g in growth)
+        total_orders = sum(g.orders for g in growth)
+        latest_month_rev = growth[-1].revenue if growth else 0
 
     return {
         "profile": UserProfileResponse.model_validate(profile).model_dump() if profile else None,
         "selected_idea": BusinessIdeaResponse.model_validate(ideas[0]).model_dump() if ideas else None,
-        "ideas_count": db.query(BusinessIdea).count(),
-        "simulations_count": db.query(SimulationRecord).count(),
+        "ideas_count": db.query(BusinessIdea).count() + db.query(OpportunityRecord).count(),
+        "simulations_count": db.query(SimulationRecord).count() + db.query(FinancialScenario).count(),
         "brands_count": db.query(BrandAsset).count(),
         "campaigns_count": db.query(MarketingCampaign).count(),
         "roadmap_summary": {
@@ -225,15 +262,11 @@ def get_dashboard(db: Session = Depends(get_db)):
             "total_revenue": total_revenue,
             "total_profit": total_revenue - total_expenses,
             "total_orders": total_orders,
-            "latest_month_revenue": growth[-1].revenue if growth else 0,
+            "latest_month_revenue": latest_month_rev,
         },
         "growth_series": [GrowthEntryResponse.model_validate(g).model_dump() for g in growth],
         "recent_simulations": [SimulationResponse.model_validate(s).model_dump() for s in sims],
-        "next_tasks": [
-            RoadmapTaskResponse.model_validate(t).model_dump()
-            for t in tasks
-            if t.status != "done"
-        ][:4],
+        "next_tasks": next_tasks_payload,
     }
 
 

@@ -169,9 +169,18 @@ export function HeroScene3D() {
     });
     resizeObserver.observe(container);
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
     const clock = new THREE.Clock();
     let frameId = 0;
     const animate = () => {
+      if (prefersReducedMotion) {
+        root.rotation.y = 0.45;
+        renderer.render(scene, camera);
+        return;
+      }
       const t = clock.getElapsedTime();
       root.rotation.y += (t * 0.22 + pointerX - root.rotation.y) * 0.05;
       root.rotation.x += (pointerY * 0.35 - root.rotation.x) * 0.05;

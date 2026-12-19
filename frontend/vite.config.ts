@@ -13,4 +13,16 @@ export default defineConfig({
     port: 5173,
     host: '127.0.0.1',
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-three': ['three'],
+          'vendor-recharts': ['recharts'],
+          'vendor-motion': ['framer-motion', 'lucide-react'],
+        },
+      },
+    },
+  },
 });

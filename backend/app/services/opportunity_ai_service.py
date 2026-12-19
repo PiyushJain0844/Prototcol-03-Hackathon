@@ -120,9 +120,16 @@ def _invoke_gemini_json(prompt: str, max_retries: int = 2) -> tuple[dict[str, An
         except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
             logger.warning("Gemini opportunity JSON parse failed (attempt %d): %s", attempt, exc)
             last_error = "invalid_json"
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                logger.warning("Gemini API rate-limited (429) on attempt %d", attempt)
+                last_error = "rate_limited"
+            else:
+                logger.warning("Gemini API HTTP error (%s) on attempt %d", exc.code, attempt)
+                last_error = f"http_{exc.code}"
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            logger.warning("Gemini API request failed (attempt %d): %s", attempt, exc)
-            last_error = "network_error"
+            logger.warning("Gemini API request failed (attempt %d): %s", attempt, type(exc).__name__)
+            last_error = "timeout" if isinstance(exc, TimeoutError) else "network_error"
 
         if attempt < max_retries:
             time.sleep(0.5 * attempt)

@@ -236,8 +236,10 @@ def _call_gemini_validated(
             last_err = "validation_failed"
         except (json.JSONDecodeError, KeyError, IndexError, TypeError):
             last_err = "invalid_json"
-        except (urllib.error.URLError, TimeoutError, OSError):
-            last_err = "network_error"
+        except urllib.error.HTTPError as exc:
+            last_err = "rate_limited" if exc.code == 429 else f"http_{exc.code}"
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_err = "timeout" if isinstance(exc, TimeoutError) else "network_error"
         if attempt < max_retries:
             time.sleep(0.4 * attempt)
     return None, last_err
